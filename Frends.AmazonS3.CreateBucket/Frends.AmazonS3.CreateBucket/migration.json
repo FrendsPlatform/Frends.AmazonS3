@@ -50,6 +50,27 @@
             }
           }
         ]
+      },
+      {
+        "Version": "3.0.0",
+        "Description": "Added authentication type; renamed access key properties",
+        "Migration": [
+          {
+            "Type": "Copy",
+            "Target": "Connection.AccessKeyId",
+            "Source": "Connection.AwsAccessKeyId"
+          },
+          {
+            "Type": "Copy",
+            "Target": "Connection.SecretAccessKey",
+            "Source": "Connection.AwsSecretAccessKey"
+          },
+          {
+            "Type": "Set",
+            "Target": "Connection.AuthenticationType",
+            "Value": "AccessKey"
+          }
+        ]
       }
     ]
   }
