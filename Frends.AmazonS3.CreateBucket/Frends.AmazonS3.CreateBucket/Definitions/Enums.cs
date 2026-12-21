@@ -1,4 +1,4 @@
-﻿namespace Frends.AmazonS3.CreateBucket.Definitions;
+namespace Frends.AmazonS3.CreateBucket.Definitions;
 
 /// <summary>
 /// AWS regions.
@@ -6,6 +6,7 @@
 public enum Region
 {
 #pragma warning disable CS1591 // AWS region(s). No need for specific XML.
+    Undefined,
     AfSouth1,
     ApEast1,
     ApNortheast1,
@@ -16,7 +17,7 @@ public enum Region
     ApSoutheast2,
     CaCentral1,
     CnNorth1,
-    CnNorthWest1,
+    CnNorthwest1,
     EuCentral1,
     EuNorth1,
     EuSouth1,
@@ -30,6 +31,32 @@ public enum Region
     UsWest1,
     UsWest2
 #pragma warning restore CS1591
+}
+
+/// <summary>
+/// Authentication type.
+/// </summary>
+public enum AuthenticationType
+{
+    /// <summary>
+    /// Use access key id and secret access key.
+    /// </summary>
+    AccessKey,
+
+    /// <summary>
+    /// Use the default AWS credential chain.
+    /// </summary>
+    DefaultCredentialChain,
+
+    /// <summary>
+    /// Assume an IAM role.
+    /// </summary>
+    AssumeRole,
+
+    /// <summary>
+    /// Use a named AWS profile.
+    /// </summary>
+    AwsProfile,
 }
 
 /// <summary>

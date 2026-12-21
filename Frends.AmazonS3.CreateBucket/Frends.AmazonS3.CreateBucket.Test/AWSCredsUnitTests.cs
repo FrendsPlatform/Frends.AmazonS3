@@ -25,8 +25,8 @@ public class AWSCredsUnitTests
     {
         _connection = new Connection
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -44,7 +44,7 @@ public class AWSCredsUnitTests
     {
         try
         {
-            using IAmazonS3 s3Client = new AmazonS3Client(_connection.AwsAccessKeyId, _connection.AwsSecretAccessKey, RegionEndpoint.EUCentral1);
+            using IAmazonS3 s3Client = new AmazonS3Client(_connection.AccessKeyId, _connection.SecretAccessKey, RegionEndpoint.EUCentral1);
             if (await AmazonS3Util.DoesS3BucketExistV2Async(s3Client, _bucketName))
             {
                 var request = new DeleteBucketRequest
