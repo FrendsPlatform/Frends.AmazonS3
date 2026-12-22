@@ -38,8 +38,8 @@ public class AwsCredentialsUnitTestsMultipart : AwsS3TestBase
         {
             AuthenticationMethod = AuthenticationMethod.AwsCredentials,
             PreSignedUrl = null,
-            AwsAccessKeyId = AccessKey,
-            AwsSecretAccessKey = SecretAccessKey,
+            AccessKeyId = AccessKey,
+            SecretAccessKey = SecretAccessKey,
             Region = Region.EuCentral1,
             Overwrite = false,
             ReturnListOfObjectKeys = false,
@@ -112,8 +112,8 @@ public class AwsCredentialsUnitTestsMultipart : AwsS3TestBase
     [TestMethod]
     public async Task AwsCredentials_Missing_FailOnErrorResponse_False()
     {
-        connection.AwsAccessKeyId = null;
-        connection.AwsSecretAccessKey = "";
+        connection.AccessKeyId = null;
+        connection.SecretAccessKey = "";
 
         options = new Options
         {
@@ -131,8 +131,8 @@ public class AwsCredentialsUnitTestsMultipart : AwsS3TestBase
     [TestMethod]
     public async Task AwsCredentials_Missing_ThrowErrorOnFailure_True()
     {
-        connection.AwsAccessKeyId = null;
-        connection.AwsSecretAccessKey = "";
+        connection.AccessKeyId = null;
+        connection.SecretAccessKey = "";
         options = new Options
         {
             ThrowErrorIfNoMatch = false,

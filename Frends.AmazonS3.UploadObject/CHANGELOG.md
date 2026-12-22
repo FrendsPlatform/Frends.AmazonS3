@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## [4.0.0] - 2026-12-22
+### Added
+- Added authentication types for AWS credentials: access key (with optional session token), default credential chain, assume role and AWS profile.
+- Added `Undefined` to the Region options, which uses the region from the environment or AWS configuration.
+- The Task now also targets .NET 10.
+### Changed
+- **[Breaking Change]** Renamed `AwsAccessKeyId` to `AccessKeyId` and `AwsSecretAccessKey` to `SecretAccessKey` in Connection.
+- **[Breaking Change]** Renamed Region `CnNorthWest1` to `CnNorthwest1`. Region now defaults to `Undefined` instead of `AfSouth1`, and unknown regions no longer fall back to `EuWest1`.
+
 ## [3.5.0] - 2026-09-23
 ### Fixed
 - Resolved issue with task hanging infinitely cause of file locks.
