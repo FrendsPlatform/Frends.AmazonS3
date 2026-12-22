@@ -6,6 +6,7 @@
 public enum Region
 {
 #pragma warning disable CS1591 // AWS region(s). No need for specific XML.
+    Undefined,
     AfSouth1,
     ApEast1,
     ApNortheast1,
@@ -16,7 +17,7 @@ public enum Region
     ApSoutheast2,
     CaCentral1,
     CnNorth1,
-    CnNorthWest1,
+    CnNorthwest1,
     EuCentral1,
     EuNorth1,
     EuSouth1,
@@ -46,6 +47,32 @@ public enum AuthenticationMethod
     /// Pre-signed URL.
     /// </summary>
     PreSignedUrl
+}
+
+/// <summary>
+/// AWS authentication types.
+/// </summary>
+public enum AuthenticationType
+{
+    /// <summary>
+    /// Access key ID and secret access key, optionally with a session token.
+    /// </summary>
+    AccessKey,
+
+    /// <summary>
+    /// AWS default credential chain.
+    /// </summary>
+    DefaultCredentialChain,
+
+    /// <summary>
+    /// Assume an IAM role.
+    /// </summary>
+    AssumeRole,
+
+    /// <summary>
+    /// Named AWS profile.
+    /// </summary>
+    AwsProfile
 }
 
 /// <summary>

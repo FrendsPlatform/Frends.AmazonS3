@@ -38,26 +38,84 @@ public class Connection
     public bool UseMultipartUpload { get; set; }
 
     /// <summary>
-    /// AWS Access Key ID. Enabled when using AWSCredentials.
+    /// How to authenticate to AWS when using AWSCredentials.
+    /// </summary>
+    /// <example>AccessKey</example>
+    [DefaultValue(AuthenticationType.AccessKey)]
+    [UIHint(nameof(AuthenticationMethod), "", AuthenticationMethod.AwsCredentials)]
+    public AuthenticationType AuthenticationType { get; set; }
+
+    /// <summary>
+    /// AWS Access Key ID. Optional when using AssumeRole; if omitted, the default credential chain is used as the source credentials.
     /// </summary>
     /// <example>AKIAQWERTY7NJ5Q7NZ6Q</example>
     [DisplayFormat(DataFormatString = "Text")]
     [PasswordPropertyText]
-    [UIHint(nameof(AuthenticationMethod), "", AuthenticationMethod.AwsCredentials)]
-    public string AwsAccessKeyId { get; set; }
+    [UIHint(nameof(AuthenticationType), "", AuthenticationType.AccessKey, AuthenticationType.AssumeRole)]
+    public string AccessKeyId { get; set; }
 
     /// <summary>
-    /// AWS Secret Access Key. Enabled when using AWSCredentials.
+    /// AWS Secret Access Key. Optional when using AssumeRole; must be given together with AccessKeyId.
     /// </summary>
     /// <example>TVh5hgd3uGY/2CqH+Kkrrg3dadbXLsYe0jC3h+WD</example>
     [DisplayFormat(DataFormatString = "Text")]
     [PasswordPropertyText]
-    [UIHint(nameof(AuthenticationMethod), "", AuthenticationMethod.AwsCredentials)]
-    public string AwsSecretAccessKey { get; set; }
-
+    [UIHint(nameof(AuthenticationType), "", AuthenticationType.AccessKey, AuthenticationType.AssumeRole)]
+    public string SecretAccessKey { get; set; }
 
     /// <summary>
-    /// AWS S3 bucket's region. Enabled when using AWSCredentials.
+    /// Optional AWS session token for temporary credentials.
+    /// </summary>
+    /// <example>IQoJb3JpZ2luX2VjEXAMPLEsessiontoken</example>
+    [DisplayFormat(DataFormatString = "Text")]
+    [PasswordPropertyText]
+    [UIHint(nameof(AuthenticationType), "", AuthenticationType.AccessKey, AuthenticationType.AssumeRole)]
+    public string SessionToken { get; set; }
+
+    /// <summary>
+    /// ARN of the role to assume.
+    /// </summary>
+    /// <example>arn:aws:iam::123456789012:role/UploadRole</example>
+    [UIHint(nameof(AuthenticationType), "", AuthenticationType.AssumeRole)]
+    public string RoleArn { get; set; }
+
+    /// <summary>
+    /// Name for the assumed role session.
+    /// </summary>
+    /// <example>FrendsUploadSession</example>
+    [UIHint(nameof(AuthenticationType), "", AuthenticationType.AssumeRole)]
+    public string RoleSessionName { get; set; }
+
+    /// <summary>
+    /// Optional external ID required by the role's trust policy.
+    /// </summary>
+    /// <example>external-id-123</example>
+    [UIHint(nameof(AuthenticationType), "", AuthenticationType.AssumeRole)]
+    public string ExternalId { get; set; }
+
+    /// <summary>
+    /// Optional duration of the assumed role session in seconds.
+    /// </summary>
+    /// <example>3600</example>
+    [UIHint(nameof(AuthenticationType), "", AuthenticationType.AssumeRole)]
+    public int? DurationSeconds { get; set; }
+
+    /// <summary>
+    /// Name of the AWS profile to use.
+    /// </summary>
+    /// <example>default</example>
+    [UIHint(nameof(AuthenticationType), "", AuthenticationType.AwsProfile)]
+    public string ProfileName { get; set; }
+
+    /// <summary>
+    /// Optional path to the credentials file containing the profile.
+    /// </summary>
+    /// <example>/home/user/.aws/credentials</example>
+    [UIHint(nameof(AuthenticationType), "", AuthenticationType.AwsProfile)]
+    public string ProfilesLocation { get; set; }
+
+    /// <summary>
+    /// AWS S3 bucket's region. Undefined uses the region from the environment or AWS configuration. Enabled when using AWSCredentials.
     /// </summary>
     /// <example>EuCentral1</example>
     [UIHint(nameof(AuthenticationMethod), "", AuthenticationMethod.AwsCredentials)]

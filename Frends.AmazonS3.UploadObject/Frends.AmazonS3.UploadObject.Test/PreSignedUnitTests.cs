@@ -63,8 +63,8 @@ public class PreSignedUnitTests : AwsS3TestBase
         {
             AuthenticationMethod = AuthenticationMethod.PreSignedUrl,
             PreSignedUrl = CreatePresignedUrl(setS3Key).ToString(),
-            AwsAccessKeyId = null,
-            AwsSecretAccessKey = null,
+            AccessKeyId = null,
+            SecretAccessKey = null,
             Region = default,
             Overwrite = false,
             ReturnListOfObjectKeys = false,
@@ -104,8 +104,8 @@ public class PreSignedUnitTests : AwsS3TestBase
         {
             AuthenticationMethod = AuthenticationMethod.PreSignedUrl,
             PreSignedUrl = " ",
-            AwsAccessKeyId = null,
-            AwsSecretAccessKey = null,
+            AccessKeyId = null,
+            SecretAccessKey = null,
             Region = default,
             Overwrite = false,
             ReturnListOfObjectKeys = false,
@@ -144,8 +144,8 @@ public class PreSignedUnitTests : AwsS3TestBase
         {
             AuthenticationMethod = AuthenticationMethod.PreSignedUrl,
             PreSignedUrl = " ",
-            AwsAccessKeyId = null,
-            AwsSecretAccessKey = null,
+            AccessKeyId = null,
+            SecretAccessKey = null,
             Region = default,
             Overwrite = false,
             ReturnListOfObjectKeys = false,
