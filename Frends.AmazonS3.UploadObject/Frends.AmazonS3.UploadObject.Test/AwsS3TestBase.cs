@@ -19,6 +19,7 @@ public abstract class AwsS3TestBase
     {
         DotEnv.Load();
 
+        // Standard AWS names, so the default credential chain can also read them.
         AccessKey = Environment.GetEnvironmentVariable("AWS_ACCESS_KEY_ID");
         SecretAccessKey = Environment.GetEnvironmentVariable("AWS_SECRET_ACCESS_KEY");
     }

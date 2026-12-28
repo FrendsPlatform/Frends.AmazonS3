@@ -51,10 +51,11 @@ public class AuthenticationTests : AwsS3TestBase
             AuthenticationType = AuthenticationType.DefaultCredentialChain,
             Region = Region.EuCentral1,
         };
-            var result = await Upload(connection);
 
-            Assert.IsTrue(result.Success, result.Error?.Message);
-            Assert.AreEqual(1, result.Objects.Count);
+        var result = await Upload(connection);
+
+        Assert.IsTrue(result.Success, result.Error?.Message);
+        Assert.AreEqual(1, result.Objects.Count);
     }
 
     [TestMethod]

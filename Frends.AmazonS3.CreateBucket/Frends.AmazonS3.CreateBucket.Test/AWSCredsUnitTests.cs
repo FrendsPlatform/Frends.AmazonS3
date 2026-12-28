@@ -12,11 +12,11 @@ using System.Threading.Tasks;
 namespace Frends.AmazonS3.CreateBucket.Tests;
 
 [TestClass]
-public class AWSCredsUnitTests
+public class AWSCredsUnitTests : AwsS3TestBase
 {
     public TestContext? TestContext { get; set; }
-    private readonly string? _accessKey = Environment.GetEnvironmentVariable("HiQ_AWSS3Test_AccessKey");
-    private readonly string? _secretAccessKey = Environment.GetEnvironmentVariable("HiQ_AWSS3Test_SecretAccessKey");
+    private readonly string? _accessKey = AccessKey;
+    private readonly string? _secretAccessKey = SecretAccessKey;
     private Connection _connection = new();
     private Options _options = new();
     private Input _input = new();
@@ -103,7 +103,7 @@ public class AWSCredsUnitTests
         _input.BucketName = _bucketName;
         _connection.Acl = acl;
 
-        var ex = await Assert.ThrowsExceptionAsync<Exception>(() => AmazonS3.CreateBucket(_input, _connection, _options, default));
+        var ex = await Assert.ThrowsExceptionAsync<AmazonS3Exception>(() => AmazonS3.CreateBucket(_input, _connection, _options, default));
         Assert.IsNotNull(ex.InnerException);
         Assert.IsTrue(ex.InnerException.Message.Contains("ACL", StringComparison.OrdinalIgnoreCase));
     }
