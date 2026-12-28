@@ -13,8 +13,10 @@ public abstract class AwsS3TestBase
     {
         DotEnv.Load();
 
-        // Standard AWS names, so the default credential chain can also read them.
-        AccessKey = Environment.GetEnvironmentVariable("AWS_ACCESS_KEY_ID");
-        SecretAccessKey = Environment.GetEnvironmentVariable("AWS_SECRET_ACCESS_KEY");
+        AccessKey = Environment.GetEnvironmentVariable("HIQ_AWSS3TEST_ACCESSKEY");
+        SecretAccessKey = Environment.GetEnvironmentVariable("HIQ_AWSS3TEST_SECRETACCESSKEY");
+
+        Environment.SetEnvironmentVariable("AWS_ACCESS_KEY_ID", AccessKey);
+        Environment.SetEnvironmentVariable("AWS_SECRET_ACCESS_KEY", SecretAccessKey);
     }
 }
