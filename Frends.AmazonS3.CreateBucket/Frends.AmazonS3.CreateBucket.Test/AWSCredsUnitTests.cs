@@ -1,8 +1,8 @@
+using System;
+using System.Threading.Tasks;
 using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
-using System;
-using System.Threading.Tasks;
 using Amazon.S3.Util;
 using Frends.AmazonS3.CreateBucket.Definitions;
 using Frends.AmazonS3.CreateBucket.Enums;
