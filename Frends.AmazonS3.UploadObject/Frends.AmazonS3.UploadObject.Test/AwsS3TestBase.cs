@@ -1,7 +1,7 @@
+using System;
 using dotenv.net;
 using Frends.AmazonS3.UploadObject.Definitions;
 using Frends.AmazonS3.UploadObject.Enums;
-using System;
 
 namespace Frends.AmazonS3.UploadObject.Tests;
 

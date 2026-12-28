@@ -1,9 +1,3 @@
-using Amazon;
-using Amazon.S3;
-using Amazon.S3.Model;
-using Frends.AmazonS3.UploadObject.Definitions;
-using Frends.AmazonS3.UploadObject.Enums;
-using Frends.AmazonS3.UploadObject.Helpers;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -11,6 +5,12 @@ using System.IO;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Amazon;
+using Amazon.S3;
+using Amazon.S3.Model;
+using Frends.AmazonS3.UploadObject.Definitions;
+using Frends.AmazonS3.UploadObject.Enums;
+using Frends.AmazonS3.UploadObject.Helpers;
 using Microsoft.Extensions.Logging;
 
 namespace Frends.AmazonS3.UploadObject;

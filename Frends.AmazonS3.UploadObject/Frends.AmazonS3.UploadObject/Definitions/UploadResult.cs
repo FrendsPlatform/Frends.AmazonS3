@@ -1,4 +1,4 @@
-﻿namespace Frends.AmazonS3.UploadObject.Definitions;
+namespace Frends.AmazonS3.UploadObject.Definitions;
 
 /// <summary>
 /// Upload result.

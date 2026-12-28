@@ -1,10 +1,10 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace Frends.AmazonS3.UploadObject.Tests;
 
@@ -115,16 +115,29 @@ public class TestAssemblySetup : AwsS3TestBase
 
     private static async Task CleanupStaleBucketsAsync()
     {
+        // Other test runs (e.g. net8.0 / net10.0 or other OS jobs) may run in parallel with their own buckets,
+        // so only leftovers from older runs are removed and failures here do not stop the tests.
+        var staleBefore = DateTime.UtcNow.AddHours(-2);
         var response = await s3Client!.ListBucketsAsync();
 
-        foreach (var bucket in response.Buckets)
+        foreach (var bucket in response.Buckets ?? [])
         {
-            if (!bucket.BucketName.StartsWith(BucketPrefix, StringComparison.Ordinal))
+            if (!bucket.BucketName.StartsWith(BucketPrefix, StringComparison.Ordinal) || bucket.BucketName == BucketName)
                 continue;
 
-            await AbortMultipartUploadsAsync(bucket.BucketName);
-            await DeleteObjectsAsync(bucket.BucketName);
-            await s3Client.DeleteBucketAsync(bucket.BucketName);
+            if (bucket.CreationDate is null || bucket.CreationDate.Value.ToUniversalTime() > staleBefore)
+                continue;
+
+            try
+            {
+                await AbortMultipartUploadsAsync(bucket.BucketName);
+                await DeleteObjectsAsync(bucket.BucketName);
+                await s3Client.DeleteBucketAsync(bucket.BucketName);
+            }
+            catch (AmazonS3Exception)
+            {
+                // Another run may be removing the same bucket.
+            }
         }
     }
 }

@@ -1,15 +1,15 @@
-using Amazon;
-using Amazon.S3;
-using Amazon.S3.Model;
-using Frends.AmazonS3.UploadObject.Definitions;
-using Frends.AmazonS3.UploadObject.Enums;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Amazon;
+using Amazon.S3;
+using Amazon.S3.Model;
+using Frends.AmazonS3.UploadObject.Definitions;
+using Frends.AmazonS3.UploadObject.Enums;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Frends.AmazonS3.UploadObject.Tests;
 

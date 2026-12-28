@@ -1,7 +1,7 @@
-using Frends.AmazonS3.CreateBucket.Definitions;
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
+using Frends.AmazonS3.CreateBucket.Definitions;
 
 namespace Frends.AmazonS3.CreateBucket.Helpers;
 

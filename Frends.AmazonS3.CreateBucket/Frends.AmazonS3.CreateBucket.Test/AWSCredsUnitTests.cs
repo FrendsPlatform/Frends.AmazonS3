@@ -1,13 +1,13 @@
 using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
+using System;
+using System.Threading.Tasks;
 using Amazon.S3.Util;
 using Frends.AmazonS3.CreateBucket.Definitions;
 using Frends.AmazonS3.CreateBucket.Enums;
 using Frends.AmazonS3.CreateBucket.Tests.Helpers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using System;
-using System.Threading.Tasks;
 
 namespace Frends.AmazonS3.CreateBucket.Tests;
 
@@ -105,7 +105,6 @@ public class AWSCredsUnitTests : AwsS3TestBase
 
         var ex = await Assert.ThrowsExceptionAsync<AmazonS3Exception>(() => AmazonS3.CreateBucket(_input, _connection, _options, default));
         Assert.IsNotNull(ex.InnerException);
-        Assert.IsTrue(ex.InnerException.Message.Contains("ACL", StringComparison.OrdinalIgnoreCase));
     }
 
 

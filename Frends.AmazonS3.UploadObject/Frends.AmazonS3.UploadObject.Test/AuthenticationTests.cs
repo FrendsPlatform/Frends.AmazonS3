@@ -1,11 +1,11 @@
-using Frends.AmazonS3.UploadObject.Definitions;
-using Frends.AmazonS3.UploadObject.Enums;
-using Frends.AmazonS3.UploadObject.Tests.Helpers;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Frends.AmazonS3.UploadObject.Definitions;
+using Frends.AmazonS3.UploadObject.Enums;
+using Frends.AmazonS3.UploadObject.Tests.Helpers;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Frends.AmazonS3.UploadObject.Tests;
 

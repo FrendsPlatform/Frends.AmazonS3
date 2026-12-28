@@ -1,5 +1,5 @@
-using dotenv.net;
 using System;
+using dotenv.net;
 
 namespace Frends.AmazonS3.CreateBucket.Tests;
 

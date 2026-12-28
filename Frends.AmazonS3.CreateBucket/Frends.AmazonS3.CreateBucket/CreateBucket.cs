@@ -1,14 +1,14 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.S3.Util;
 using Frends.AmazonS3.CreateBucket.Definitions;
 using Frends.AmazonS3.CreateBucket.Enums;
 using Frends.AmazonS3.CreateBucket.Helpers;
-using System;
-using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace Frends.AmazonS3.CreateBucket;
 
