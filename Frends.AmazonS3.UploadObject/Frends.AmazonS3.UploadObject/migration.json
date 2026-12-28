@@ -1,4 +1,4 @@
-﻿[
+[
     {
         "Task": "Frends.AmazonS3.UploadObject",
         "Migrations": [
@@ -75,6 +75,39 @@
                         "Type": "Set",
                         "Target": "Options.ErrorMessageOnFailure",
                         "Value": "\"\""
+                    }
+                ]
+            },
+            {
+                "Version": "4.0.0",
+                "Description": "Rename AwsAccessKeyId and AwsSecretAccessKey in Connection, replace Connection.AuthenticationMethod with Connection.AuthenticationType and rename Region CnNorthWest1 to CnNorthwest1.",
+                "Migration": [
+                    {
+                        "Type": "Copy",
+                        "Source": "Connection.AwsAccessKeyId",
+                        "Target": "Connection.AccessKeyId"
+                    },
+                    {
+                        "Type": "Copy",
+                        "Source": "Connection.AwsSecretAccessKey",
+                        "Target": "Connection.SecretAccessKey"
+                    },
+                    {
+                        "Type": "Map",
+                        "Source": "Connection.AuthenticationMethod",
+                        "Target": "Connection.AuthenticationType",
+                        "Maps": {
+                            "AwsCredentials": "AccessKey",
+                            "PreSignedUrl": "PreSignedUrl"
+                        }
+                    },
+                    {
+                        "Type": "RegexMap",
+                        "Source": "Connection.Region",
+                        "Target": "Connection.Region",
+                        "Maps": {
+                            "^CnNorthWest1$": "CnNorthwest1"
+                        }
                     }
                 ]
             }

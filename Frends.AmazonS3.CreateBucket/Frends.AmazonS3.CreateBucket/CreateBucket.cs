@@ -1,8 +1,8 @@
-﻿using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.S3.Util;
 using Frends.AmazonS3.CreateBucket.Definitions;
+using Frends.AmazonS3.CreateBucket.Enums;
 using Frends.AmazonS3.CreateBucket.Helpers;
 using System;
 using System.ComponentModel;
@@ -30,7 +30,9 @@ public static class AmazonS3
     {
         try
         {
-            using AmazonS3Client s3Client = new AmazonS3Client(connection.AwsAccessKeyId, connection.AwsSecretAccessKey, RegionSelection(connection.Region));
+            ValidationHandler.Run(input, connection, options);
+
+            using var s3Client = ClientFactory.Create(connection);
             var bucketName = input.BucketName;
             if (!await AmazonS3Util.DoesS3BucketExistV2Async(s3Client, bucketName))
             {
@@ -58,44 +60,12 @@ public static class AmazonS3
         }
         catch (AmazonS3Exception e)
         {
-            return ErrorHandler.Handle(e, options.ThrowErrorOnFailure, options.ErrorMessageOnFailure);
+            return e.Handle(options);
         }
         catch (Exception e)
         {
-            return ErrorHandler.Handle(e, options.ThrowErrorOnFailure, options.ErrorMessageOnFailure);
+            return e.Handle(options);
         }
-    }
-
-    [ExcludeFromCodeCoverage(Justification = "can only test eu-central-1")]
-    private static RegionEndpoint RegionSelection(Region region)
-    {
-        return region switch
-        {
-            Region.AfSouth1 => RegionEndpoint.AFSouth1,
-            Region.ApEast1 => RegionEndpoint.APEast1,
-            Region.ApNortheast1 => RegionEndpoint.APNortheast1,
-            Region.ApNortheast2 => RegionEndpoint.APNortheast2,
-            Region.ApNortheast3 => RegionEndpoint.APNortheast3,
-            Region.ApSouth1 => RegionEndpoint.APSouth1,
-            Region.ApSoutheast1 => RegionEndpoint.APSoutheast1,
-            Region.ApSoutheast2 => RegionEndpoint.APSoutheast2,
-            Region.CaCentral1 => RegionEndpoint.CACentral1,
-            Region.CnNorth1 => RegionEndpoint.CNNorth1,
-            Region.CnNorthWest1 => RegionEndpoint.CNNorthWest1,
-            Region.EuCentral1 => RegionEndpoint.EUCentral1,
-            Region.EuNorth1 => RegionEndpoint.EUNorth1,
-            Region.EuSouth1 => RegionEndpoint.EUSouth1,
-            Region.EuWest1 => RegionEndpoint.EUWest1,
-            Region.EuWest2 => RegionEndpoint.EUWest2,
-            Region.EuWest3 => RegionEndpoint.EUWest3,
-            Region.MeSouth1 => RegionEndpoint.MESouth1,
-            Region.SaEast1 => RegionEndpoint.SAEast1,
-            Region.UsEast1 => RegionEndpoint.USEast1,
-            Region.UsEast2 => RegionEndpoint.USEast2,
-            Region.UsWest1 => RegionEndpoint.USWest1,
-            Region.UsWest2 => RegionEndpoint.USWest2,
-            _ => RegionEndpoint.EUWest1,
-        };
     }
 
     [ExcludeFromCodeCoverage(Justification = "can only test S3CannedACL.Private")]

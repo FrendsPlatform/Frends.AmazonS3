@@ -3,6 +3,8 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.S3.Util;
 using Frends.AmazonS3.CreateBucket.Definitions;
+using Frends.AmazonS3.CreateBucket.Enums;
+using Frends.AmazonS3.CreateBucket.Tests.Helpers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Threading.Tasks;
@@ -25,8 +27,9 @@ public class AWSCredsUnitTests
     {
         _connection = new Connection
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -44,7 +47,7 @@ public class AWSCredsUnitTests
     {
         try
         {
-            using IAmazonS3 s3Client = new AmazonS3Client(_connection.AwsAccessKeyId, _connection.AwsSecretAccessKey, RegionEndpoint.EUCentral1);
+            using IAmazonS3 s3Client = new AmazonS3Client(_accessKey, _secretAccessKey, RegionEndpoint.EUCentral1);
             if (await AmazonS3Util.DoesS3BucketExistV2Async(s3Client, _bucketName))
             {
                 var request = new DeleteBucketRequest
@@ -117,5 +120,83 @@ public class AWSCredsUnitTests
         var result = await AmazonS3.CreateBucket(_input, _connection, _options, default);
         Assert.IsFalse(result.Success);
         Assert.IsTrue(result.Error.Message.Contains("ACL", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [TestMethod]
+    public async Task CreateBucket_AccessKeyAuthentication()
+    {
+        _input.BucketName = _bucketName;
+
+        var result = await AmazonS3.CreateBucket(_input, _connection, _options, default);
+
+        Assert.IsTrue(result.Success);
+        Assert.AreEqual("eu-central-1", result.BucketLocation);
+    }
+
+    [TestMethod]
+    public async Task CreateBucket_DefaultCredentialChainAuthentication()
+    {
+        _input.BucketName = _bucketName;
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.DefaultCredentialChain,
+            Region = Region.EuCentral1,
+        };
+
+        var result = await AmazonS3.CreateBucket(_input, connection, _options, default);
+
+        Assert.IsTrue(result.Success);
+        Assert.AreEqual("eu-central-1", result.BucketLocation);
+    }
+
+    [TestMethod]
+    public async Task CreateBucket_AwsProfileAuthentication()
+    {
+        using var profile = new TemporaryAwsProfile(_accessKey!, _secretAccessKey!);
+        _input.BucketName = _bucketName;
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.AwsProfile,
+            Region = Region.EuCentral1,
+            ProfileName = profile.ProfileName,
+            ProfilesLocation = profile.ProfilesLocation,
+        };
+
+        var result = await AmazonS3.CreateBucket(_input, connection, _options, default);
+
+        Assert.IsTrue(result.Success);
+        Assert.AreEqual("eu-central-1", result.BucketLocation);
+    }
+
+    [TestMethod]
+    public async Task CreateBucket_AwsProfileDoesNotExist()
+    {
+        _input.BucketName = _bucketName;
+        _options.ThrowErrorOnFailure = false;
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.AwsProfile,
+            Region = Region.EuCentral1,
+            ProfileName = "profile-that-does-not-exist",
+        };
+
+        var result = await AmazonS3.CreateBucket(_input, connection, _options, default);
+
+        Assert.IsFalse(result.Success);
+        StringAssert.Contains(result.Error.Message, "profile-that-does-not-exist");
+    }
+
+    [TestMethod]
+    public async Task CreateBucket_InvalidCredentials()
+    {
+        _input.BucketName = _bucketName;
+        _options.ThrowErrorOnFailure = false;
+        _connection.AccessKeyId = "AKIAINVALIDKEY000000";
+        _connection.SecretAccessKey = "invalidsecretkeyinvalidsecretkeyinvalid00";
+
+        var result = await AmazonS3.CreateBucket(_input, _connection, _options, default);
+
+        Assert.IsFalse(result.Success);
+        Assert.IsFalse(string.IsNullOrEmpty(result.Error.Message));
     }
 }

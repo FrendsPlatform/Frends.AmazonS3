@@ -1,41 +1,9 @@
-﻿namespace Frends.AmazonS3.CreateBucket.Definitions;
-
-/// <summary>
-/// AWS regions.
-/// </summary>
-public enum Region
-{
-#pragma warning disable CS1591 // AWS region(s). No need for specific XML.
-    AfSouth1,
-    ApEast1,
-    ApNortheast1,
-    ApNortheast2,
-    ApNortheast3,
-    ApSouth1,
-    ApSoutheast1,
-    ApSoutheast2,
-    CaCentral1,
-    CnNorth1,
-    CnNorthWest1,
-    EuCentral1,
-    EuNorth1,
-    EuSouth1,
-    EuWest1,
-    EuWest2,
-    EuWest3,
-    MeSouth1,
-    SaEast1,
-    UsEast1,
-    UsEast2,
-    UsWest1,
-    UsWest2
-#pragma warning restore CS1591
-}
+namespace Frends.AmazonS3.UploadObject.Enums;
 
 /// <summary>
 /// Access control list.
 /// </summary>
-public enum Acls
+public enum ACLs
 {
     /// <summary>
     /// Owner gets FULL_CONTROL. No one else has access rights (default).
@@ -63,7 +31,7 @@ public enum Acls
     BucketOwnerRead,
 
     /// <summary>
-    /// Both the object owner and the bucket owner get FULL_CONTROL over the object. If you specify this canned Acl when creating a bucket, Amazon S3 ignores it.
+    /// Both the object owner and the bucket owner get FULL_CONTROL over the object. If you specify this canned ACL when creating a bucket, Amazon S3 ignores it.
     /// </summary>
     BucketOwnerFullControl,
 

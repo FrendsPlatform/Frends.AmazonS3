@@ -6,6 +6,7 @@ using Amazon.Runtime.CredentialManagement;
 using Amazon.Runtime.Credentials;
 using Amazon.S3;
 using Frends.AmazonS3.UploadObject.Definitions;
+using Frends.AmazonS3.UploadObject.Enums;
 
 namespace Frends.AmazonS3.UploadObject.Helpers;
 
@@ -45,6 +46,7 @@ internal static partial class ClientFactory
         AuthenticationType.AccessKey => GetKeyCredentials(connection),
         AuthenticationType.AssumeRole => GetAssumeRoleCredentials(connection),
         AuthenticationType.AwsProfile => GetProfileCredentials(connection),
+        AuthenticationType.PreSignedUrl => throw new InvalidOperationException("A client is not used with a pre-signed URL."),
         _ => throw new ArgumentOutOfRangeException(nameof(connection), connection.AuthenticationType, "Unsupported authentication type."),
     };
 

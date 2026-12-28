@@ -1,4 +1,5 @@
 using Frends.AmazonS3.UploadObject.Definitions;
+using Frends.AmazonS3.UploadObject.Enums;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.IO;
@@ -84,15 +85,10 @@ public class NetworkTimeoutTests
         };
         var connection = new Connection
         {
-            AuthenticationMethod = AuthenticationMethod.PreSignedUrl,
+            AuthenticationType = AuthenticationType.PreSignedUrl,
             PreSignedUrl = $"http://127.0.0.1:{port}/upload.txt",
             NetworkTimeoutInSeconds = 2,
-            Overwrite = false,
-            ReturnListOfObjectKeys = false,
-            UseMultipartUpload = false,
             GatherDebugLog = true,
-            Acl = default,
-            UseAcl = false,
         };
         var options = new Options
         {

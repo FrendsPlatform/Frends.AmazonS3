@@ -2,8 +2,10 @@ using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Frends.AmazonS3.UploadObject.Definitions;
+using Frends.AmazonS3.UploadObject.Enums;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.ComponentModel.DataAnnotations;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -16,10 +18,6 @@ public class PreSignedUnitTests : AwsS3TestBase
 {
     private readonly string dir = Path.Combine(Environment.CurrentDirectory);
 
-    private Connection? connection;
-    private Input? input;
-    private Options? options;
-
     [TestInitialize]
     public void Initialize()
     {
@@ -28,57 +26,31 @@ public class PreSignedUnitTests : AwsS3TestBase
     }
 
     [TestCleanup]
-    public void CleanUp()
+    public async Task CleanUp()
     {
         if (Directory.Exists(Path.Combine(dir, "AWS")))
             Directory.Delete(Path.Combine(dir, "AWS"), true);
 
-        using var sw = new StringWriter();
         using var client = new AmazonS3Client(AccessKey, SecretAccessKey, RegionEndpoint.EUCentral1);
-
-        var deleteObjectRequest = new DeleteObjectRequest
+        await client.DeleteObjectAsync(new DeleteObjectRequest
         {
             BucketName = BucketName,
-            Key = "Upload2023/PreSigned/UploadTest.txt"
-        };
-        client.DeleteObjectAsync(deleteObjectRequest);
+            Key = "Upload2023/PreSigned/UploadTest.txt",
+        });
     }
 
     [TestMethod]
     public async Task PreSignedUnitTest_UploadObject()
     {
-        var setS3Key = Path.Combine("Upload2023", "PreSigned", "UploadTest.txt").Replace("\\", "/");
-
-        input = new Input
+        var s3Key = Path.Combine("Upload2023", "PreSigned", "UploadTest.txt").Replace("\\", "/");
+        var input = NewInput(Path.Combine(dir, "AWS"), null);
+        var connection = new Connection
         {
-            SourceDirectory = Path.Combine(dir, "AWS"),
-            FileMask = null,
-            TargetDirectory = null,
-            BucketName = null,
-            UploadFromCurrentDirectoryOnly = false,
-            PreserveFolderStructure = false,
-            DeleteSource = false,
-        };
-        connection = new Connection
-        {
-            AuthenticationMethod = AuthenticationMethod.PreSignedUrl,
-            PreSignedUrl = CreatePresignedUrl(setS3Key).ToString(),
-            AccessKeyId = null,
-            SecretAccessKey = null,
-            Region = default,
-            Overwrite = false,
-            ReturnListOfObjectKeys = false,
-            UseMultipartUpload = false,
+            AuthenticationType = AuthenticationType.PreSignedUrl,
+            PreSignedUrl = CreatePresignedUrl(s3Key).ToString(),
             GatherDebugLog = false,
-            Acl = default,
-            UseAcl = false,
         };
-        options = new Options
-        {
-            ThrowErrorIfNoMatch = false,
-            ThrowErrorOnFailure = false,
-            ErrorMessageOnFailure = ""
-        };
+        var options = DefaultOptions();
 
         var result = await AmazonS3.UploadObject(input, connection, options, CancellationToken.None);
         Assert.AreEqual(1, result.Objects.Count);
@@ -88,94 +60,47 @@ public class PreSignedUnitTests : AwsS3TestBase
     }
 
     [TestMethod]
-    public async Task PreSignedUnitTest_MissingURL_ThrowExceptionOnErrorResponse_false()
+    public async Task PreSignedUnitTest_MissingURL_ThrowErrorOnFailure_false()
     {
-        input = new Input
+        var input = NewInput(Path.Combine(dir, "AWS"), null);
+        var connection = new Connection
         {
-            SourceDirectory = Path.Combine(dir, "AWS"),
-            FileMask = null,
-            TargetDirectory = null,
-            BucketName = null,
-            UploadFromCurrentDirectoryOnly = false,
-            PreserveFolderStructure = false,
-            DeleteSource = false,
-        };
-        connection = new Connection
-        {
-            AuthenticationMethod = AuthenticationMethod.PreSignedUrl,
+            AuthenticationType = AuthenticationType.PreSignedUrl,
             PreSignedUrl = " ",
-            AccessKeyId = null,
-            SecretAccessKey = null,
-            Region = default,
-            Overwrite = false,
-            ReturnListOfObjectKeys = false,
-            UseMultipartUpload = false,
-            Acl = default,
-            UseAcl = false,
         };
 
-        options = new Options
-        {
-            ThrowErrorIfNoMatch = false,
-            ThrowErrorOnFailure = false,
-            ErrorMessageOnFailure = ""
-        };
-
-        var result = await AmazonS3.UploadObject(input, connection, options, CancellationToken.None);
+        var result = await AmazonS3.UploadObject(input, connection, DefaultOptions(), CancellationToken.None);
         Assert.AreEqual(0, result.Objects.Count);
         Assert.IsFalse(result.Success);
-        Assert.IsTrue(result.DebugLog.Contains("Invalid URI: The format of the URI could not be determined"));
+        StringAssert.Contains(result.Error.Message, "PreSignedUrl");
     }
 
     [TestMethod]
     public async Task PreSignedUnitTest_MissingURL_ThrowErrorOnFailure_true()
     {
-        input = new Input
+        var input = NewInput(Path.Combine(dir, "AWS"), null);
+        var connection = new Connection
         {
-            SourceDirectory = Path.Combine(dir, "AWS"),
-            FileMask = null,
-            TargetDirectory = null,
-            BucketName = null,
-            UploadFromCurrentDirectoryOnly = false,
-            PreserveFolderStructure = false,
-            DeleteSource = false,
-        };
-        connection = new Connection
-        {
-            AuthenticationMethod = AuthenticationMethod.PreSignedUrl,
+            AuthenticationType = AuthenticationType.PreSignedUrl,
             PreSignedUrl = " ",
-            AccessKeyId = null,
-            SecretAccessKey = null,
-            Region = default,
-            Overwrite = false,
-            ReturnListOfObjectKeys = false,
-            UseMultipartUpload = false,
-            Acl = default,
-            UseAcl = false,
         };
+        var options = DefaultOptions();
+        options.ThrowErrorOnFailure = true;
 
-        options = new Options
-        {
-            ThrowErrorIfNoMatch = false,
-            ThrowErrorOnFailure = true,
-            ErrorMessageOnFailure = ""
-        };
-
-        var ex = await Assert.ThrowsExceptionAsync<Exception>(async () => await AmazonS3.UploadObject(input, connection, options, CancellationToken.None));
-        Assert.IsTrue(ex.Message.Contains("Invalid URI: The format of the URI could not be determined"));
+        var ex = await Assert.ThrowsExceptionAsync<ValidationException>(async () =>
+            await AmazonS3.UploadObject(input, connection, options, CancellationToken.None));
+        Assert.IsTrue(ex.Message.Contains("PreSignedUrl"));
     }
 
-    private Uri CreatePresignedUrl(string key)
+    private static Uri CreatePresignedUrl(string key)
     {
-        var region = RegionEndpoint.EUCentral1;
-        var client = new AmazonS3Client(AccessKey, SecretAccessKey, region);
+        using var client = new AmazonS3Client(AccessKey, SecretAccessKey, RegionEndpoint.EUCentral1);
         GetPreSignedUrlRequest request = new()
         {
             BucketName = BucketName,
             Key = key,
             Verb = HttpVerb.PUT,
             Expires = DateTime.UtcNow.AddMinutes(15),
-
         };
         return new Uri(client.GetPreSignedURL(request));
     }

@@ -1,12 +1,12 @@
-﻿using Amazon;
+using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Frends.AmazonS3.UploadObject.Definitions;
+using Frends.AmazonS3.UploadObject.Enums;
 using Frends.AmazonS3.UploadObject.Helpers;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
@@ -49,7 +49,7 @@ public static class AmazonS3
 
         try
         {
-            ValidationHandler.Run(connection);
+            ValidationHandler.Run(input, connection, options);
 
             if (!Directory.Exists(input.SourceDirectory))
                 throw new ArgumentException(@"Source directory not found. ", input.SourceDirectory);
@@ -87,7 +87,7 @@ public static class AmazonS3
 
                     var fullPath = targetDirectory + subfolders + file.Name;
 
-                    if (connection.AuthenticationMethod is AuthenticationMethod.PreSignedUrl)
+                    if (connection.AuthenticationType is AuthenticationType.PreSignedUrl)
                         await UploadFilePreSignedUrl(connection, file.FullName, cancellationToken);
                     else
                     {
@@ -101,7 +101,7 @@ public static class AmazonS3
                 }
                 else
                 {
-                    if (connection.AuthenticationMethod is AuthenticationMethod.PreSignedUrl)
+                    if (connection.AuthenticationType is AuthenticationType.PreSignedUrl)
                         await UploadFilePreSignedUrl(connection, file.FullName, cancellationToken);
                     else
                     {
@@ -119,7 +119,7 @@ public static class AmazonS3
                 if (input.DeleteSource) await DeleteSourceFile(file.FullName, cancellationToken);
 
                 // Each file requires their own presigned URL so no point to loop more than the first file.
-                if (connection.AuthenticationMethod == AuthenticationMethod.PreSignedUrl) break;
+                if (connection.AuthenticationType == AuthenticationType.PreSignedUrl) break;
             }
 
             return new Result { Success = true, Objects = result, DebugLog = sw?.ToString() };
@@ -222,7 +222,7 @@ public static class AmazonS3
             BucketName = input.BucketName,
             Key = path,
             FilePath = file.FullName,
-            CannedACL = (connection.UseAcl) ? GetS3CannedAcl(connection.Acl) : S3CannedACL.NoACL,
+            CannedACL = connection.UseAcl ? GetS3CannedAcl(connection.Acl) : S3CannedACL.NoACL,
         };
 
         using var putTimeout = CreateRequestTimeoutSource(connection, cancellationToken);
