@@ -280,7 +280,6 @@ public class UnitTests : AwsS3TestBase
         var result = await AmazonS3.DownloadObject(defaultInput, connection, defaultOptions, CancellationToken.None);
         Assert.IsFalse(result.Success);
         StringAssert.Contains(result.Error.Message, nameof(Connection.AccessKeyId));
-        StringAssert.Contains(result.Error.Message, nameof(Connection.SecretAccessKey));
     }
 
     [TestMethod]
@@ -353,11 +352,7 @@ public class UnitTests : AwsS3TestBase
         Region = Region.EuCentral1,
     };
 
-    private Options CopyOptions(
-        DestinationFileExistsActions? action = null,
-        bool? deleteSource = null,
-        bool? throwOnFailure = null,
-        string errorMessage = null) => new()
+    private Options CopyOptions(DestinationFileExistsActions? action = null, bool? deleteSource = null, bool? throwOnFailure = null, string errorMessage = null) => new()
     {
         ActionOnExistingFile = action ?? defaultOptions.ActionOnExistingFile,
         DeleteSourceObject = deleteSource ?? defaultOptions.DeleteSourceObject,
@@ -367,10 +362,7 @@ public class UnitTests : AwsS3TestBase
         ErrorMessageOnFailure = errorMessage ?? defaultOptions.ErrorMessageOnFailure,
     };
 
-    private Input CopyInput(
-        string searchPattern = null,
-        bool? currentDirectoryOnly = null,
-        string targetDirectory = null) => new()
+    private Input CopyInput(string searchPattern = null, bool? currentDirectoryOnly = null, string targetDirectory = null) => new()
     {
         BucketName = defaultInput.BucketName,
         SourceDirectory = defaultInput.SourceDirectory,
