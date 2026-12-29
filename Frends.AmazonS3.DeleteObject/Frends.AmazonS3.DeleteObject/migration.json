@@ -1,4 +1,4 @@
-﻿[
+[
     {
         "Task": "Frends.AmazonS3.DeleteObject",
         "Migrations": [
@@ -35,6 +35,35 @@
                         "Type": "Set",
                         "Target": "Options.ErrorMessageOnFailure",
                         "Value": "\"\""
+                    }
+                ]
+            },
+            {
+                "Version": "3.0.0",
+                "Description": "Rename AwsAccessKeyId and AwsSecretAccessKey in Connection, select the access key authentication type for existing credentials and rename Region CnNorthWest1 to CnNorthwest1.",
+                "Migration": [
+                    {
+                        "Type": "Copy",
+                        "Source": "Connection.AwsAccessKeyId",
+                        "Target": "Connection.AccessKeyId"
+                    },
+                    {
+                        "Type": "Copy",
+                        "Source": "Connection.AwsSecretAccessKey",
+                        "Target": "Connection.SecretAccessKey"
+                    },
+                    {
+                        "Type": "Set",
+                        "Target": "Connection.AuthenticationType",
+                        "Value": "AccessKey"
+                    },
+                    {
+                        "Type": "RegexMap",
+                        "Source": "Connection.Region",
+                        "Target": "Connection.Region",
+                        "Maps": {
+                            "^CnNorthWest1$": "CnNorthwest1"
+                        }
                     }
                 ]
             }

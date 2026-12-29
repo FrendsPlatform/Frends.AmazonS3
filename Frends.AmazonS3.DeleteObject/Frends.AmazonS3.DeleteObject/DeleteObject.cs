@@ -2,15 +2,14 @@ using System;
 using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
-using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Frends.AmazonS3.DeleteObject.Definitions;
+using Frends.AmazonS3.DeleteObject.Enums;
 using Frends.AmazonS3.DeleteObject.Helpers;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 
 namespace Frends.AmazonS3.DeleteObject;
 
@@ -44,18 +43,14 @@ public static class AmazonS3
         var errorObjects = new List<SingleResultObject>();
         var errorExceptions = new List<Exception>();
 
-        if (input.Objects is null || input.Objects.Length == 0)
+        if (input is not null && (input.Objects is null || input.Objects.Length == 0))
             throw new Exception("DeleteObject error: Input.Objects cannot be empty.");
 
         try
         {
-            var clientConfig = new AmazonS3Config()
-            {
-                Timeout = TimeSpan.FromSeconds(options.Timeout),
-                RegionEndpoint = RegionSelection(connection.Region),
-            };
+            ValidationHandler.Run(input, connection, options);
 
-            using AmazonS3Client client = new(connection.AwsAccessKeyId, connection.AwsSecretAccessKey, clientConfig);
+            using var client = ClientFactory.Create(connection, TimeSpan.FromSeconds(options.Timeout));
 
             // Do existing check here to skip case where some of the objects have been deleted before exception occurs.
             if (input.ActionOnObjectNotFound is NotExistsHandler.Throw)
@@ -97,7 +92,7 @@ public static class AmazonS3
                             break;
                     }
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     // Add failed object to error list
                     errorObjects.Add(new SingleResultObject() { BucketName = obj.BucketName, Key = obj.Key, VersionId = obj.VersionId });
@@ -107,24 +102,22 @@ public static class AmazonS3
 
             if (errorObjects.Count > 0)
             {
-                return ErrorHandler.Handle(new Exception($"Failed to delete {errorObjects.Count} out of {input.Objects.Length} objects"), options.ThrowErrorOnFailure, options.ErrorMessageOnFailure, deletedObjects, errorObjects, errorExceptions);
+                return ErrorHandler.Handle(new Exception($"Failed to delete {errorObjects.Count} out of {input.Objects.Length} objects"), options, deletedObjects, errorObjects, errorExceptions);
             }
 
             return new Result(true, deletedObjects);
         }
         catch (AmazonS3Exception aEx)
         {
-            return ErrorHandler.Handle(aEx, options.ThrowErrorOnFailure, options.ErrorMessageOnFailure,
-                deletedObjects, errorObjects);
+            return ErrorHandler.Handle(aEx, options, deletedObjects, errorObjects);
         }
         catch (Exception ex) when (!ex.Message.Contains("Failed to delete"))
         {
-            return ErrorHandler.Handle(ex, options.ThrowErrorOnFailure, options.ErrorMessageOnFailure,
-                deletedObjects, errorObjects);
+            return ErrorHandler.Handle(ex, options, deletedObjects, errorObjects);
         }
     }
 
-    private static async Task<DeleteObjectResponse> DeleteS3Object(AmazonS3Client client, string bucketName, string key, string versionId, CancellationToken cancellationToken)
+    private static async Task<DeleteObjectResponse> DeleteS3Object(IAmazonS3 client, string bucketName, string key, string versionId, CancellationToken cancellationToken)
     {
         var deleteObjectRequest = new DeleteObjectRequest
         {
@@ -136,7 +129,7 @@ public static class AmazonS3
     }
 
 
-    private static async Task<bool> FileExistsInS3(AmazonS3Client client, string bucketName, string key)
+    private static async Task<bool> FileExistsInS3(IAmazonS3 client, string bucketName, string key)
     {
         var request = new ListObjectsRequest
         {
@@ -145,39 +138,6 @@ public static class AmazonS3
         };
         ListObjectsResponse response = await client.ListObjectsAsync(request);
         return (response != null && response.S3Objects != null && response.S3Objects.Count > 0);
-    }
-
-    // Excluded because there's no way to unit test each of these regions in all cases.
-    [ExcludeFromCodeCoverage]
-    private static RegionEndpoint RegionSelection(Region region)
-    {
-        return region switch
-        {
-            Region.AfSouth1 => RegionEndpoint.AFSouth1,
-            Region.ApEast1 => RegionEndpoint.APEast1,
-            Region.ApNortheast1 => RegionEndpoint.APNortheast1,
-            Region.ApNortheast2 => RegionEndpoint.APNortheast2,
-            Region.ApNortheast3 => RegionEndpoint.APNortheast3,
-            Region.ApSouth1 => RegionEndpoint.APSouth1,
-            Region.ApSoutheast1 => RegionEndpoint.APSoutheast1,
-            Region.ApSoutheast2 => RegionEndpoint.APSoutheast2,
-            Region.CaCentral1 => RegionEndpoint.CACentral1,
-            Region.CnNorth1 => RegionEndpoint.CNNorth1,
-            Region.CnNorthWest1 => RegionEndpoint.CNNorthWest1,
-            Region.EuCentral1 => RegionEndpoint.EUCentral1,
-            Region.EuNorth1 => RegionEndpoint.EUNorth1,
-            Region.EuSouth1 => RegionEndpoint.EUSouth1,
-            Region.EuWest1 => RegionEndpoint.EUWest1,
-            Region.EuWest2 => RegionEndpoint.EUWest2,
-            Region.EuWest3 => RegionEndpoint.EUWest3,
-            Region.MeSouth1 => RegionEndpoint.MESouth1,
-            Region.SaEast1 => RegionEndpoint.SAEast1,
-            Region.UsEast1 => RegionEndpoint.USEast1,
-            Region.UsEast2 => RegionEndpoint.USEast2,
-            Region.UsWest1 => RegionEndpoint.USWest1,
-            Region.UsWest2 => RegionEndpoint.USWest2,
-            _ => RegionEndpoint.EUWest1,
-        };
     }
 
     private static void OnPluginUnloadingRequested(AssemblyLoadContext obj)

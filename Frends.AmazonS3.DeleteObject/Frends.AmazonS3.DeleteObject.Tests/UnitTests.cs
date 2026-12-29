@@ -5,22 +5,31 @@ using Amazon.S3;
 using Amazon;
 using Amazon.S3.Model;
 using Frends.AmazonS3.DeleteObject.Definitions;
+using Frends.AmazonS3.DeleteObject.Enums;
 using Frends.AmazonS3.DeleteObject.Helpers;
+using Frends.AmazonS3.DeleteObject.Tests.Helpers;
+using System.ComponentModel.DataAnnotations;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 namespace Frends.AmazonS3.DeleteObject.Tests;
 
 [TestClass]
-public class UnitTests
+public class UnitTests : AwsS3TestBase
 {
-    private readonly string? _accessKey = Environment.GetEnvironmentVariable("HiQ_AWSS3Test_AccessKey");
-    private readonly string? _secretAccessKey = Environment.GetEnvironmentVariable("HiQ_AWSS3Test_SecretAccessKey");
-    private readonly string? _bucketName = Environment.GetEnvironmentVariable("HiQ_AWSS3Test_BucketName");
+    private readonly string? _accessKey = AccessKey;
+    private readonly string? _secretAccessKey = SecretAccessKey;
+    private readonly string? _bucketName = BucketName;
     private readonly string _dir = Path.Combine(Environment.CurrentDirectory);
+    private readonly string _tempDir = Path.Combine(Environment.CurrentDirectory, "TempFiles");
+
+    // Unique per test, so parallel runs (e.g. net8.0 and net10.0) do not touch each other's objects.
+    private string _runId = string.Empty;
 
     [TestInitialize]
     public async Task Init()
     {
+        _runId = Guid.NewGuid().ToString("N");
         var key = "ExampleFile";
         var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = key, VersionId = null }, };
 
@@ -29,16 +38,32 @@ public class UnitTests
     }
 
     [TestCleanup]
-    public void CleanUp()
+    public async Task TestCleanup()
     {
-        if (Directory.Exists($@"{_dir}\TempFiles"))
-            Directory.Delete($@"{_dir}\TempFiles", true);
+        CleanUp();
+        await DeleteTestObjects();
+    }
+
+    private void CleanUp()
+    {
+        if (Directory.Exists(_tempDir))
+            Directory.Delete(_tempDir, true);
+    }
+
+    private string Key(string name) => $"{_runId}-{name}";
+
+    private async Task DeleteTestObjects()
+    {
+        using var client = new AmazonS3Client(_accessKey, _secretAccessKey, RegionEndpoint.EUCentral1);
+        var response = await client.ListObjectsV2Async(new ListObjectsV2Request { BucketName = _bucketName, Prefix = _runId });
+        foreach (var obj in response.S3Objects ?? new List<S3Object>())
+            await client.DeleteObjectAsync(_bucketName, obj.Key);
     }
 
     [TestMethod]
     public async Task DeleteSingleObject_NoVersion()
     {
-        var key = "Key1.txt";
+        var key = Key("Key1.txt");
         var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = key, VersionId = null } };
         var handlers = new List<NotExistsHandler>() { NotExistsHandler.None, NotExistsHandler.Info, NotExistsHandler.Throw };
 
@@ -54,8 +79,9 @@ public class UnitTests
 
             var connection = new Connection()
             {
-                AwsAccessKeyId = _accessKey,
-                AwsSecretAccessKey = _secretAccessKey,
+                AuthenticationType = AuthenticationType.AccessKey,
+                AccessKeyId = _accessKey,
+                SecretAccessKey = _secretAccessKey,
                 Region = Region.EuCentral1,
             };
 
@@ -82,9 +108,9 @@ public class UnitTests
     [TestMethod]
     public async Task DeleteSingleObject_WrongRegions()
     {
-        var key = "Key1.txt";
+        var key = Key("Key1.txt");
         var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = key, VersionId = null } };
-        var regions = new List<Region>() { Region.AfSouth1, Region.ApEast1, Region.ApNortheast1, Region.ApNortheast2, Region.ApNortheast3, Region.ApSouth1, Region.ApSoutheast1, Region.ApSoutheast2, Region.CaCentral1, Region.CnNorth1, Region.CnNorthWest1, Region.EuNorth1, Region.EuSouth1, Region.EuWest1, Region.EuWest2, Region.EuWest3, Region.MeSouth1, Region.SaEast1, Region.UsEast1, Region.UsEast2, Region.UsWest1, Region.UsWest2 };
+        var regions = new List<Region>() { Region.AfSouth1, Region.ApEast1, Region.ApNortheast1, Region.ApNortheast2, Region.ApNortheast3, Region.ApSouth1, Region.ApSoutheast1, Region.ApSoutheast2, Region.CaCentral1, Region.CnNorth1, Region.CnNorthwest1, Region.EuNorth1, Region.EuSouth1, Region.EuWest1, Region.EuWest2, Region.EuWest3, Region.MeSouth1, Region.SaEast1, Region.UsEast1, Region.UsEast2, Region.UsWest1, Region.UsWest2 };
 
         foreach (var region in regions)
         {
@@ -98,8 +124,9 @@ public class UnitTests
 
             var connection = new Connection()
             {
-                AwsAccessKeyId = _accessKey,
-                AwsSecretAccessKey = _secretAccessKey,
+                AuthenticationType = AuthenticationType.AccessKey,
+                AccessKeyId = _accessKey,
+                SecretAccessKey = _secretAccessKey,
                 Region = region,
             };
 
@@ -120,7 +147,7 @@ public class UnitTests
     [TestMethod]
     public async Task DeleteMultipleObjects()
     {
-        var keys = new[] { "Key1.txt", "Key2.txt", "Key3.txt" };
+        var keys = new[] { Key("Key1.txt"), Key("Key2.txt"), Key("Key3.txt") };
         var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = keys[0] }, new S3ObjectArray { BucketName = _bucketName, Key = keys[1] }, new S3ObjectArray { BucketName = _bucketName, Key = keys[2] } };
         var handlers = new List<NotExistsHandler>() { NotExistsHandler.None, NotExistsHandler.Info, NotExistsHandler.Throw };
 
@@ -136,8 +163,9 @@ public class UnitTests
 
             var connection = new Connection()
             {
-                AwsAccessKeyId = _accessKey,
-                AwsSecretAccessKey = _secretAccessKey,
+                AuthenticationType = AuthenticationType.AccessKey,
+                AccessKeyId = _accessKey,
+                SecretAccessKey = _secretAccessKey,
                 Region = Region.EuCentral1,
             };
 
@@ -169,7 +197,7 @@ public class UnitTests
     [TestMethod]
     public async Task DeleteMultipleObjects_ReturnInfoOfNonExistingObject()
     {
-        var keys = new[] { "Key1.txt", "Key2.txt", "Key3.txt" };
+        var keys = new[] { Key("Key1.txt"), Key("Key2.txt"), Key("Key3.txt") };
         var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = keys[0] }, new S3ObjectArray { BucketName = _bucketName, Key = keys[1] }, new S3ObjectArray { BucketName = _bucketName, Key = keys[2] } };
 
         await CreateTestFiles(objects);
@@ -188,8 +216,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -232,7 +261,7 @@ public class UnitTests
     [TestMethod]
     public async Task DeleteObject_NotExistsHandler_Throw()
     {
-        var key = "Foo";
+        var key = Key("Foo");
         var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = key, VersionId = null } };
 
         var input = new Input()
@@ -243,8 +272,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -262,7 +292,7 @@ public class UnitTests
     [TestMethod]
     public async Task DeleteSingleObject_MissingInputs()
     {
-        var key = "Foo";
+        var key = Key("Foo");
         var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = key, VersionId = null } };
 
         var input = new Input()
@@ -273,8 +303,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = "",
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = "",
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -286,14 +317,14 @@ public class UnitTests
         };
 
         var ex = await Assert.ThrowsExceptionAsync<Exception>(async () => await AmazonS3.DeleteObject(input, connection, options, default));
-        Assert.IsNotNull(ex.InnerException);
-        Assert.AreEqual("Access Denied", ex.InnerException.Message);
+        Assert.IsInstanceOfType(ex.InnerException, typeof(ValidationException));
+        StringAssert.Contains(ex.InnerException!.Message, "AccessKeyId is required");
     }
 
     [TestMethod]
     public async Task DeleteSingleObject_Missing_AwsSecretAccessKey()
     {
-        var key = "Foo";
+        var key = Key("Foo");
         var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = key, VersionId = null } };
 
         var input = new Input()
@@ -304,8 +335,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = "",
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = "",
             Region = Region.EuCentral1,
         };
         var options = new Options()
@@ -316,7 +348,7 @@ public class UnitTests
         };
 
         var ex = await Assert.ThrowsExceptionAsync<Exception>(async () => await AmazonS3.DeleteObject(input, connection, options, default));
-        Assert.IsTrue(ex.Message.Contains("Value cannot be null"));
+        StringAssert.Contains(ex.Message, "SecretAccessKey is required");
     }
 
     [TestMethod]
@@ -330,8 +362,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -350,7 +383,7 @@ public class UnitTests
     [TestMethod]
     public async Task DeleteSingleObject_ThrowErrorOnFailure_False()
     {
-        var key = "Foo";
+        var key = Key("Foo");
         var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = key, VersionId = null } };
 
         var input = new Input()
@@ -361,8 +394,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = "",
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = "",
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -382,7 +416,7 @@ public class UnitTests
     [TestMethod]
     public async Task DeleteSingleObject_CustomErrorMessage()
     {
-        var key = "Foo";
+        var key = Key("Foo");
         var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = key, VersionId = null } };
 
         var input = new Input()
@@ -393,8 +427,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = "",
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = "",
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -418,7 +453,7 @@ public class UnitTests
 
         // Act & Assert
         var ex = Assert.ThrowsException<AmazonS3Exception>(() =>
-            ErrorHandler.Handle(exception, true, "", deletedObjects));
+            ErrorHandler.Handle(exception, ThrowingOptions(), deletedObjects));
         Assert.IsTrue(ex.Message.Contains("Test S3 exception"));
     }
 
@@ -431,14 +466,14 @@ public class UnitTests
 
         // Act & Assert
         var ex = Assert.ThrowsException<Exception>(() =>
-            ErrorHandler.Handle(exception, true, "", deletedObjects));
+            ErrorHandler.Handle(exception, ThrowingOptions(), deletedObjects));
         Assert.IsTrue(ex.Message.Contains("Test generic exception"));
     }
 
     [TestMethod]
     public async Task DeleteMultipleObjects_PartialFailure()
     {
-        var keys = new[] { "Key1.txt", "NonExistentKey.txt", "Key3.txt" };
+        var keys = new[] { Key("Key1.txt"), Key("NonExistentKey.txt"), Key("Key3.txt") };
         var objects = new[] {
             new S3ObjectArray { BucketName = _bucketName, Key = keys[0] },
             new S3ObjectArray { BucketName = "non-existent-bucket", Key = keys[1] },
@@ -460,8 +495,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -484,14 +520,14 @@ public class UnitTests
     {
         try
         {
-            Directory.CreateDirectory($@"{_dir}\TempFiles");
+            Directory.CreateDirectory(_tempDir);
             using var client = new AmazonS3Client(_accessKey, _secretAccessKey, RegionEndpoint.EUCentral1);
 
             var createdObjects = new List<S3ObjectArray>();
 
             foreach (var item in array)
             {
-                var filePath = $@"{_dir}\TempFiles\{item.Key}";
+                var filePath = Path.Combine(_tempDir, item.Key);
                 File.AppendAllText(filePath, $"{item.Key}");
                 var putObjectRequest = new PutObjectRequest
                 {
@@ -581,8 +617,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -613,8 +650,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -635,7 +673,7 @@ public class UnitTests
     public async Task DeleteObject_PartialFailure_CustomErrorMessage()
     {
         // Arrange
-        var keys = new[] { "Key1.txt", "Key2.txt" };
+        var keys = new[] { Key("Key1.txt"), Key("Key2.txt") };
         var objects = new[] {
             new S3ObjectArray { BucketName = _bucketName, Key = keys[0] },
             new S3ObjectArray { BucketName = "non-existent-bucket", Key = keys[1] }
@@ -654,8 +692,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -680,7 +719,7 @@ public class UnitTests
     public async Task DeleteObject_ZeroTimeout_HandlesGracefully()
     {
         // Arrange
-        var key = "Key1.txt";
+        var key = Key("Key1.txt");
         var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = key, VersionId = null } };
         await CreateTestFiles(objects);
 
@@ -692,8 +731,9 @@ public class UnitTests
 
         var connection = new Connection()
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -711,4 +751,78 @@ public class UnitTests
         // Result may succeed or fail depending on AWS response time, but shouldn't crash
         Assert.IsNotNull(result);
     }
+
+    [TestMethod]
+    public async Task DeleteObject_DefaultCredentialChainAuthentication()
+    {
+        var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = Key("DefaultChain.txt") } };
+        await CreateTestFiles(objects);
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.DefaultCredentialChain,
+            Region = Region.EuCentral1,
+        };
+
+        var result = await AmazonS3.DeleteObject(DefaultInput(objects), connection, NonThrowingOptions(), default);
+
+        Assert.IsTrue(result.Success, result.Error?.Message);
+        Assert.IsFalse(await FileExistsInS3(objects[0].Key));
+    }
+
+    [TestMethod]
+    public async Task DeleteObject_AwsProfileAuthentication()
+    {
+        var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = Key("Profile.txt") } };
+        await CreateTestFiles(objects);
+        using var profile = new TemporaryAwsProfile(_accessKey!, _secretAccessKey!);
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.AwsProfile,
+            Region = Region.EuCentral1,
+            ProfileName = profile.ProfileName,
+            ProfilesLocation = profile.ProfilesLocation,
+        };
+
+        var result = await AmazonS3.DeleteObject(DefaultInput(objects), connection, NonThrowingOptions(), default);
+
+        Assert.IsTrue(result.Success, result.Error?.Message);
+        Assert.IsFalse(await FileExistsInS3(objects[0].Key));
+    }
+
+    [TestMethod]
+    public async Task DeleteObject_AwsProfileDoesNotExist()
+    {
+        var objects = new[] { new S3ObjectArray { BucketName = _bucketName, Key = Key("Foo") } };
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.AwsProfile,
+            Region = Region.EuCentral1,
+            ProfileName = "profile-that-does-not-exist",
+        };
+
+        var result = await AmazonS3.DeleteObject(DefaultInput(objects), connection, NonThrowingOptions(), default);
+
+        Assert.IsFalse(result.Success);
+        StringAssert.Contains(result.Error.Message, "profile-that-does-not-exist");
+    }
+
+    private static Input DefaultInput(S3ObjectArray[] objects) => new()
+    {
+        Objects = objects,
+        ActionOnObjectNotFound = NotExistsHandler.None,
+    };
+
+    private static Options ThrowingOptions() => new()
+    {
+        Timeout = 30,
+        ThrowErrorOnFailure = true,
+        ErrorMessageOnFailure = "",
+    };
+
+    private static Options NonThrowingOptions() => new()
+    {
+        Timeout = 30,
+        ThrowErrorOnFailure = false,
+        ErrorMessageOnFailure = "",
+    };
 }

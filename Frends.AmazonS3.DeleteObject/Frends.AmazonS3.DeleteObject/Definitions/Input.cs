@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
+using Frends.AmazonS3.DeleteObject.Enums;
 
 namespace Frends.AmazonS3.DeleteObject.Definitions;
 
