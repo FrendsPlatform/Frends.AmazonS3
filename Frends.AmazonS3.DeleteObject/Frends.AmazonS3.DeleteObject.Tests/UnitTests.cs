@@ -1,6 +1,8 @@
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.IO;
+using System.Threading.Tasks;
 using Amazon.S3;
 using Amazon;
 using Amazon.S3.Model;
@@ -8,10 +10,8 @@ using Frends.AmazonS3.DeleteObject.Definitions;
 using Frends.AmazonS3.DeleteObject.Enums;
 using Frends.AmazonS3.DeleteObject.Helpers;
 using Frends.AmazonS3.DeleteObject.Tests.Helpers;
-using System.ComponentModel.DataAnnotations;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Collections.Generic;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
 namespace Frends.AmazonS3.DeleteObject.Tests;
 
 [TestClass]

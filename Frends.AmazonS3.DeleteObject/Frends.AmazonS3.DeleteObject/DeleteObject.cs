@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Reflection;
+using System.Runtime.Loader;
 using System.Threading;
 using System.Threading.Tasks;
 using Amazon.S3;
@@ -7,9 +10,6 @@ using Amazon.S3.Model;
 using Frends.AmazonS3.DeleteObject.Definitions;
 using Frends.AmazonS3.DeleteObject.Enums;
 using Frends.AmazonS3.DeleteObject.Helpers;
-using System.Reflection;
-using System.Runtime.Loader;
-using System.Collections.Generic;
 
 namespace Frends.AmazonS3.DeleteObject;
 
