@@ -1,54 +1,53 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.ExceptionServices;
 using Frends.AmazonS3.ListObjects.Definitions;
 
-namespace Frends.AmazonS3.ListObjects.Helpers
+namespace Frends.AmazonS3.ListObjects.Helpers;
+
+[ExcludeFromCodeCoverage(Justification = "Untouched version already tested in template solution.")]
+internal static class ErrorHandler
 {
     /// <summary>
-    /// Static helper class for handling errors in Amazon S3 operations.
+    /// Converts an exception into a failed Result object or rethrows based on task options.
     /// </summary>
-    public static class ErrorHandler
+    /// <param name="exception">The exception to handle.</param>
+    /// <param name="options"> Task options that control whether failures are returned as a Result object or thrown. </param>
+    /// <param name="throwCanceled">
+    /// When true, an OperationCanceledException is rethrown immediately.
+    /// When false, cancellation is handled like any other failure.
+    /// </param>
+    /// <returns> A failed Result object when the exception is handled instead of rethrown. </returns>
+    internal static Result Handle(this Exception exception, Options options, bool throwCanceled = true)
     {
-        /// <summary>
-        /// Handles exceptions according to the provided options.
-        /// </summary>
-        /// <param name="exception">The exception that occurred</param>
-        /// <param name="options">Options containing error handling settings</param>
-        /// <returns>
-        /// Object { Error Error { string Message, object Data { string OriginalException, string StackTrace } } }
-        /// </returns>
-        /// <exception cref="Exception">Throws the original exception if ThrowErrorOnFailure is true</exception>
-        public static Result Handle(Exception exception, Options options)
-        {
-            if (options.ThrowErrorOnFailure)
-                throw exception;
+        ArgumentNullException.ThrowIfNull(exception);
+        ArgumentNullException.ThrowIfNull(options);
 
-            var errorMessage = string.IsNullOrWhiteSpace(options.ErrorMessageOnFailure)
-                ? exception.Message
-                : $"{options.ErrorMessageOnFailure}: {exception.Message}";
+        ThrowIfCanceled(exception, throwCanceled);
+        if (options.ThrowErrorOnFailure) ThrowBaseException(exception, options.ErrorMessageOnFailure);
 
-            var error = new Error(errorMessage, new { OriginalException = exception.GetType().Name, exception.StackTrace });
-            return new Result(error);
-        }
+        return ReturnResult(exception, options.ErrorMessageOnFailure);
+    }
 
-        /// <summary>
-        /// Handles credential errors according to the provided options.
-        /// </summary>
-        /// <param name="credentialsError">The credentials error message</param>
-        /// <param name="options">Options containing error handling settings</param>
-        /// <returns>
-        /// Object { Error Error { string Message } }
-        /// </returns>
-        /// <exception cref="Exception">Throws an exception if ThrowErrorOnFailure is true</exception>
-        public static Result HandleCredentialsError(string credentialsError, Options options)
-        {
-            if (options.ThrowErrorOnFailure)
-                throw new Exception(credentialsError);
+    private static void ThrowIfCanceled(Exception exception, bool throwCanceled = true)
+    {
+        if (throwCanceled && exception is OperationCanceledException) ThrowBaseException(exception);
+    }
 
-            var errorMessage = string.IsNullOrWhiteSpace(options.ErrorMessageOnFailure)
-                ? credentialsError
-                : $"{options.ErrorMessageOnFailure}: {credentialsError}";
+    private static void ThrowBaseException(Exception exception, string customMessage = null)
+    {
+        if (string.IsNullOrEmpty(customMessage))
+            ExceptionDispatchInfo.Capture(exception).Throw();
 
-            return new Result(errorMessage);
-        }
+        throw new Exception(customMessage, exception);
+    }
+
+    private static Result ReturnResult(Exception exception, string customMessage = null)
+    {
+        var errorMessage = string.IsNullOrEmpty(customMessage)
+            ? exception.Message
+            : $"{customMessage}: {exception.Message}";
+
+        return new Result(new Error(errorMessage, exception));
     }
 }
