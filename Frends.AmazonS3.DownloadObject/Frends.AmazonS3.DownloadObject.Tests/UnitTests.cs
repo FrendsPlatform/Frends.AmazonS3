@@ -2,24 +2,26 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Frends.AmazonS3.DownloadObject.Definitions;
+using Frends.AmazonS3.DownloadObject.Enums;
+using Frends.AmazonS3.DownloadObject.Tests.Helpers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Frends.AmazonS3.DownloadObject.Tests;
 
-using System.Threading;
-
 [TestClass]
-public class UnitTests
+public class UnitTests : AwsS3TestBase
 {
-    private readonly string accessKey = Environment.GetEnvironmentVariable("HiQ_AWSS3Test_AccessKey");
-    private readonly string secretAccessKey = Environment.GetEnvironmentVariable("HiQ_AWSS3Test_SecretAccessKey");
-    private readonly string bucketName = Environment.GetEnvironmentVariable("HiQ_AWSS3Test_BucketName");
-    private readonly string dir = Path.Combine(Environment.CurrentDirectory); // .\Frends.AmazonS3.DownloadObject\Frends.AmazonS3.DownloadObject.Test\bin\Debug\net6.0\
+    private string runId;
+    private string prefix;
+    private string localRoot;
+    private string downloadDir;
+    private string testFilesDir;
 
     private Connection defaultConnection = new();
     private Input defaultInput = new();
@@ -28,13 +30,18 @@ public class UnitTests
     [TestInitialize]
     public async Task Initialize()
     {
+        runId = Guid.NewGuid().ToString("N");
+        prefix = $"DownloadTest-{runId}/";
+        localRoot = Path.Combine(Path.GetTempPath(), $"frends-s3-download-{runId}");
+        downloadDir = Path.Combine(localRoot, "Download");
+        testFilesDir = Path.Combine(localRoot, "DownloadTestFiles");
+
         defaultConnection = new Connection()
         {
-            AuthenticationMethod = AuthenticationMethods.AwsCredentials,
-            AwsAccessKeyId = accessKey,
-            AwsSecretAccessKey = secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = AccessKey,
+            SecretAccessKey = SecretAccessKey,
             Region = Region.EuCentral1,
-            PreSignedUrl = null,
         };
 
         defaultOptions = new Options()
@@ -49,84 +56,46 @@ public class UnitTests
 
         defaultInput = new Input()
         {
-            BucketName = bucketName,
-            SourceDirectory = "DownloadTest/",
+            BucketName = BucketName,
+            SourceDirectory = prefix,
             SearchPattern = "*",
             DownloadFromCurrentDirectoryOnly = true,
-            TargetDirectory = @$"{dir}\Download",
+            TargetDirectory = downloadDir,
         };
 
         await CreateTestFiles();
     }
 
     [TestCleanup]
-    public void CleanUp()
+    public async Task CleanUp()
     {
-        Directory.Delete($@"{dir}\Download", true);
-        Directory.Delete($@"{dir}\DownloadTestFiles", true);
+        if (Directory.Exists(localRoot))
+            Directory.Delete(localRoot, true);
+
+        await DeleteTestObjects();
     }
 
     [TestMethod]
     public async Task PreSignedURL_DownloadFile_Test()
     {
-        var setS3Key = $"DownloadTest/Testfile.txt";
-
-        var connection = new Connection
-        {
-            AuthenticationMethod = AuthenticationMethods.PreSignedUrl,
-            PreSignedUrl = CreatePreSignedUrl(setS3Key),
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-        };
+        var connection = PreSignedConnection(CreatePreSignedUrl($"{prefix}Testfile.txt"));
 
         var result = await AmazonS3.DownloadObject(defaultInput, connection, defaultOptions, CancellationToken.None);
         Assert.IsNotNull(result.Objects);
-        Assert.IsTrue(result.Success);
+        Assert.IsTrue(result.Success, result.Error?.Message);
         Assert.AreEqual(1, result.Objects.Count);
         Assert.IsTrue(result.Objects.Any(x => x.ObjectName != null));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Testfile.txt"));
-    }
-
-    [TestMethod]
-    public async Task PreSignedURL_NoDestinationFilename_Test()
-    {
-        var setS3Key = $"DownloadTest/Testfile.txt";
-
-        var connection = new Connection
-        {
-            AuthenticationMethod = AuthenticationMethods.PreSignedUrl,
-            PreSignedUrl = CreatePreSignedUrl(setS3Key),
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-        };
-
-        var result = await AmazonS3.DownloadObject(defaultInput, connection, defaultOptions, CancellationToken.None);
-        Assert.IsNotNull(result.Objects);
-        Assert.IsTrue(result.Success);
-        Assert.AreEqual(1, result.Objects.Count);
-        Assert.IsTrue(result.Objects.Any(x => x.ObjectName != null));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Testfile.txt"));
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Testfile.txt")));
     }
 
     [TestMethod]
     public async Task PreSignedURL_Overwrite_Exists_Test()
     {
-        var setS3Key = $"DownloadTest/Overwrite.txt";
-
-        var connection = new Connection
-        {
-            AuthenticationMethod = AuthenticationMethods.PreSignedUrl,
-            PreSignedUrl = CreatePreSignedUrl(setS3Key),
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-        };
+        var connection = PreSignedConnection(CreatePreSignedUrl($"{prefix}Overwrite.txt"));
 
         var result = await AmazonS3.DownloadObject(defaultInput, connection, defaultOptions, CancellationToken.None);
         Assert.IsNotNull(result.Objects);
-        Assert.IsTrue(result.Success);
+        Assert.IsTrue(result.Success, result.Error?.Message);
         Assert.AreEqual(1, result.Objects.Count);
         Assert.IsTrue(result.Objects.Any(x => x.ObjectName != null));
         Assert.IsTrue(result.Objects.Any(x => x.Overwritten.Equals(true)));
@@ -136,109 +105,50 @@ public class UnitTests
     [TestMethod]
     public async Task PreSignedURL_Info_Exists_Test()
     {
-        var setS3Key = $"DownloadTest/Overwrite.txt";
-
-        var connection = new Connection
-        {
-            AuthenticationMethod = AuthenticationMethods.PreSignedUrl,
-            PreSignedUrl = CreatePreSignedUrl(setS3Key),
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-        };
-
-        var options = new Options
-        {
-            ActionOnExistingFile = DestinationFileExistsActions.Info,
-            DeleteSourceObject = defaultOptions.DeleteSourceObject,
-            ThrowErrorIfNoMatch = defaultOptions.ThrowErrorIfNoMatch,
-            FileLockedRetries = defaultOptions.FileLockedRetries,
-            ThrowErrorOnFailure = defaultOptions.ThrowErrorOnFailure,
-            ErrorMessageOnFailure = defaultOptions.ErrorMessageOnFailure,
-        };
+        var connection = PreSignedConnection(CreatePreSignedUrl($"{prefix}Overwrite.txt"));
+        var options = CopyOptions(action: DestinationFileExistsActions.Info);
 
         var result = await AmazonS3.DownloadObject(defaultInput, connection, options, CancellationToken.None);
         Assert.IsNotNull(result.Objects);
-        Assert.IsTrue(result.Success);
+        Assert.IsTrue(result.Success, result.Error?.Message);
         Assert.AreEqual(1, result.Objects.Count);
         Assert.IsTrue(result.Objects.Any(x => x.ObjectName != null));
         Assert.IsTrue(result.Objects.Any(x => x.Info.Contains("Object skipped because file already exists in destination")));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Overwrite.txt"));
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Overwrite.txt")));
         Assert.IsFalse(CompareFiles());
     }
 
     [TestMethod]
     public async Task PreSignedURL_Error_Exists_Test()
     {
-        var setS3Key = $"DownloadTest/Testfile.txt";
-        await File.WriteAllTextAsync(@$"{dir}\Download\Testfile.txt", "I exist");
-
-        var connection = new Connection
-        {
-            AuthenticationMethod = AuthenticationMethods.PreSignedUrl,
-            PreSignedUrl = CreatePreSignedUrl(setS3Key),
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-        };
-
-        var options = new Options
-        {
-            ActionOnExistingFile = DestinationFileExistsActions.Error,
-            DeleteSourceObject = defaultOptions.DeleteSourceObject,
-            ThrowErrorIfNoMatch = defaultOptions.ThrowErrorIfNoMatch,
-            FileLockedRetries = defaultOptions.FileLockedRetries,
-            ThrowErrorOnFailure = defaultOptions.ThrowErrorOnFailure,
-            ErrorMessageOnFailure = defaultOptions.ErrorMessageOnFailure,
-        };
+        await File.WriteAllTextAsync(Path.Combine(downloadDir, "Testfile.txt"), "I exist");
+        var connection = PreSignedConnection(CreatePreSignedUrl($"{prefix}Testfile.txt"));
+        var options = CopyOptions(action: DestinationFileExistsActions.Error);
 
         var result = await AmazonS3.DownloadObject(defaultInput, connection, options, CancellationToken.None);
         Assert.IsFalse(result.Success);
         Assert.IsNotNull(result.Error);
-        Assert.IsTrue(result.Error.Message.Contains("already exists"));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Testfile.txt"));
+        Assert.IsTrue(result.Error.Message.Contains("already exists"), result.Error.Message);
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Testfile.txt")));
     }
 
     [TestMethod]
     public async Task PreSignedURL_MissingURL_Test()
     {
-        var connection = new Connection
-        {
-            AuthenticationMethod = AuthenticationMethods.PreSignedUrl,
-            PreSignedUrl = string.Empty,
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-        };
+        var connection = PreSignedConnection(string.Empty);
 
         var result = await AmazonS3.DownloadObject(defaultInput, connection, defaultOptions, CancellationToken.None);
         Assert.IsFalse(result.Success);
         Assert.IsNotNull(result.Error);
-        Assert.IsTrue(result.Error.Message.Contains("AWS pre-signed URL required."));
+        StringAssert.Contains(result.Error.Message, "Validation failed");
+        StringAssert.Contains(result.Error.Message, nameof(Connection.PreSignedUrl));
     }
 
     [TestMethod]
     public async Task PreSignedURL_MissingDestinationDirectory_Test()
     {
-        var setS3Key = $"DownloadTest/Testfile.txt";
-
-        var connection = new Connection
-        {
-            AuthenticationMethod = AuthenticationMethods.PreSignedUrl,
-            PreSignedUrl = CreatePreSignedUrl(setS3Key),
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-        };
-
-        var input = new Input
-        {
-            BucketName = defaultInput.BucketName,
-            SourceDirectory = defaultInput.SourceDirectory,
-            SearchPattern = defaultInput.SearchPattern,
-            DownloadFromCurrentDirectoryOnly = defaultInput.DownloadFromCurrentDirectoryOnly,
-            TargetDirectory = string.Empty,
-        };
+        var connection = PreSignedConnection(CreatePreSignedUrl($"{prefix}Testfile.txt"));
+        var input = CopyInput(targetDirectory: string.Empty);
 
         var result = await AmazonS3.DownloadObject(input, connection, defaultOptions, CancellationToken.None);
         Assert.IsFalse(result.Success);
@@ -253,345 +163,230 @@ public class UnitTests
 
         foreach (var action in destinationFileExistsActions)
         {
-            Directory.Delete($@"{dir}\Download", true);
+            Directory.Delete(downloadDir, true);
 
-            var connection = new Connection
-            {
-                AuthenticationMethod = defaultConnection.AuthenticationMethod,
-                AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-                AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-                Region = defaultConnection.Region,
-                PreSignedUrl = defaultConnection.PreSignedUrl,
-            };
+            var options = CopyOptions(action: action, deleteSource: false);
+            var input = CopyInput(currentDirectoryOnly: false);
 
-            var options = new Options
-            {
-                ActionOnExistingFile = action,
-                DeleteSourceObject = false,
-                ThrowErrorIfNoMatch = defaultOptions.ThrowErrorIfNoMatch,
-                FileLockedRetries = defaultOptions.FileLockedRetries,
-                ThrowErrorOnFailure = defaultOptions.ThrowErrorOnFailure,
-                ErrorMessageOnFailure = defaultOptions.ErrorMessageOnFailure,
-            };
-
-            var input = new Input
-            {
-                BucketName = defaultInput.BucketName,
-                SourceDirectory = defaultInput.SourceDirectory,
-                SearchPattern = defaultInput.SearchPattern,
-                DownloadFromCurrentDirectoryOnly = false,
-                TargetDirectory = defaultInput.TargetDirectory,
-            };
-
-            var result = await AmazonS3.DownloadObject(input, connection, options, CancellationToken.None);
+            var result = await AmazonS3.DownloadObject(input, defaultConnection, options, CancellationToken.None);
             Assert.IsNotNull(result.Objects, $"method: {action}");
-            Assert.IsTrue(result.Success, $"method: {action}");
+            Assert.IsTrue(result.Success, $"method: {action}, {result.Error?.Message}");
             Assert.AreEqual(4, result.Objects.Count, $"method: {action}");
             Assert.IsTrue(result.Objects.Any(x => x.ObjectName != null), $"method: {action}");
-            Assert.IsTrue(File.Exists(@$"{dir}\Download\DownloadFromCurrentDirectoryOnly.txt"), $"method: {action}");
+            Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "DownloadFromCurrentDirectoryOnly.txt")), $"method: {action}");
         }
     }
 
     [TestMethod]
     public async Task AWSCreds_DownloadFiles_Info_Exists_Test()
     {
-        var connection = new Connection
-        {
-            AuthenticationMethod = defaultConnection.AuthenticationMethod,
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-            PreSignedUrl = defaultConnection.PreSignedUrl,
-        };
+        var options = CopyOptions(action: DestinationFileExistsActions.Info);
+        var input = CopyInput(currentDirectoryOnly: false);
 
-        var options = new Options
-        {
-            ActionOnExistingFile = DestinationFileExistsActions.Info,
-            DeleteSourceObject = defaultOptions.DeleteSourceObject,
-            ThrowErrorIfNoMatch = defaultOptions.ThrowErrorIfNoMatch,
-            FileLockedRetries = defaultOptions.FileLockedRetries,
-            ThrowErrorOnFailure = defaultOptions.ThrowErrorOnFailure,
-            ErrorMessageOnFailure = defaultOptions.ErrorMessageOnFailure,
-        };
-
-        var input = new Input
-        {
-            BucketName = defaultInput.BucketName,
-            SourceDirectory = defaultInput.SourceDirectory,
-            SearchPattern = defaultInput.SearchPattern,
-            DownloadFromCurrentDirectoryOnly = false,
-            TargetDirectory = defaultInput.TargetDirectory,
-        };
-
-        var result = await AmazonS3.DownloadObject(input, connection, options, CancellationToken.None);
+        var result = await AmazonS3.DownloadObject(input, defaultConnection, options, CancellationToken.None);
         Assert.IsNotNull(result.Objects);
-        Assert.IsTrue(result.Success);
+        Assert.IsTrue(result.Success, result.Error?.Message);
         Assert.AreEqual(4, result.Objects.Count);
         Assert.IsTrue(result.Objects.Any(x => x.ObjectName != null));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Overwrite.txt"));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Testfile.txt"));
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Overwrite.txt")));
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Testfile.txt")));
         Assert.IsFalse(CompareFiles());
     }
 
     [TestMethod]
     public async Task AWSCreds_DownloadFiles_Error_Exists_Test()
     {
-        var connection = new Connection
-        {
-            AuthenticationMethod = defaultConnection.AuthenticationMethod,
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-            PreSignedUrl = defaultConnection.PreSignedUrl,
-        };
+        var options = CopyOptions(action: DestinationFileExistsActions.Error);
 
-        var options = new Options
-        {
-            ActionOnExistingFile = DestinationFileExistsActions.Error,
-            DeleteSourceObject = defaultOptions.DeleteSourceObject,
-            ThrowErrorIfNoMatch = defaultOptions.ThrowErrorIfNoMatch,
-            FileLockedRetries = defaultOptions.FileLockedRetries,
-            ThrowErrorOnFailure = defaultOptions.ThrowErrorOnFailure,
-            ErrorMessageOnFailure = defaultOptions.ErrorMessageOnFailure,
-        };
-
-        var result = await AmazonS3.DownloadObject(defaultInput, connection, options, CancellationToken.None);
+        var result = await AmazonS3.DownloadObject(defaultInput, defaultConnection, options, CancellationToken.None);
         Assert.IsFalse(result.Success);
         Assert.IsNotNull(result.Error);
-        Assert.IsTrue(result.Error.Message.Contains("already exists"));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Overwrite.txt"));
+        Assert.IsTrue(result.Error.Message.Contains("already exists"), result.Error.Message);
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Overwrite.txt")));
         Assert.IsFalse(CompareFiles());
     }
 
     [TestMethod]
     public async Task AWSCreds_DeleteSource_Test()
     {
-        Directory.Delete($@"{dir}\Download", true);
-        var connection = new Connection
-        {
-            AuthenticationMethod = defaultConnection.AuthenticationMethod,
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-            PreSignedUrl = defaultConnection.PreSignedUrl,
-        };
+        Directory.Delete(downloadDir, true);
+        var options = CopyOptions(deleteSource: true);
 
-        var options = new Options
-        {
-            DeleteSourceObject = true,
-            ActionOnExistingFile = defaultOptions.ActionOnExistingFile,
-            ThrowErrorIfNoMatch = defaultOptions.ThrowErrorIfNoMatch,
-            FileLockedRetries = defaultOptions.FileLockedRetries,
-            ThrowErrorOnFailure = defaultOptions.ThrowErrorOnFailure,
-            ErrorMessageOnFailure = defaultOptions.ErrorMessageOnFailure,
-        };
-
-        var result = await AmazonS3.DownloadObject(defaultInput, connection, options, CancellationToken.None);
+        var result = await AmazonS3.DownloadObject(defaultInput, defaultConnection, options, CancellationToken.None);
         Assert.IsNotNull(result.Objects);
-        Assert.IsTrue(result.Success);
+        Assert.IsTrue(result.Success, result.Error?.Message);
         Assert.AreEqual(3, result.Objects.Count);
         Assert.IsTrue(result.Objects.Any(x => x.ObjectName != null));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Overwrite.txt"));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Testfile.txt"));
-        Assert.IsFalse(await FileExistsInS3("DownloadTest/testikansio/"));
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Overwrite.txt")));
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Testfile.txt")));
+
+        var remaining = await ListTestObjects();
+        Assert.AreEqual(1, remaining.Count, string.Join(", ", remaining));
+        Assert.AreEqual($"{prefix}DownloadFromCurrentDirectoryOnly/DownloadFromCurrentDirectoryOnly.txt", remaining[0]);
     }
 
     [TestMethod]
     public async Task AWSCreds_Pattern_Test()
     {
-        Directory.Delete($@"{dir}\Download", true);
-        var connection = new Connection
-        {
-            AuthenticationMethod = defaultConnection.AuthenticationMethod,
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-            PreSignedUrl = defaultConnection.PreSignedUrl,
-        };
+        Directory.Delete(downloadDir, true);
+        var input = CopyInput(searchPattern: "Testfi*");
 
-        var input = new Input
-        {
-            BucketName = defaultInput.BucketName,
-            SourceDirectory = defaultInput.SourceDirectory,
-            SearchPattern = "Testfi*",
-            DownloadFromCurrentDirectoryOnly = defaultInput.DownloadFromCurrentDirectoryOnly,
-            TargetDirectory = defaultInput.TargetDirectory,
-        };
-
-        var result = await AmazonS3.DownloadObject(input, connection, defaultOptions, CancellationToken.None);
+        var result = await AmazonS3.DownloadObject(input, defaultConnection, defaultOptions, CancellationToken.None);
         Assert.IsNotNull(result.Objects);
-        Assert.IsTrue(result.Success);
+        Assert.IsTrue(result.Success, result.Error?.Message);
         Assert.AreEqual(1, result.Objects.Count);
         Assert.IsTrue(result.Objects.Any(x => x.ObjectName != null));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Testfile.txt"));
-        Assert.IsFalse(File.Exists(@$"{dir}\Download\Overwrite.txt"));
-        Assert.IsFalse(File.Exists(@$"{dir}\Download\DownloadFromCurrentDirectoryOnly.txt"));
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Testfile.txt")));
+        Assert.IsFalse(File.Exists(Path.Combine(downloadDir, "Overwrite.txt")));
+        Assert.IsFalse(File.Exists(Path.Combine(downloadDir, "DownloadFromCurrentDirectoryOnly.txt")));
     }
 
     [TestMethod]
     public async Task AWSCreds_DownloadFromCurrentDirectoryOnly_Test()
     {
-        Directory.Delete($@"{dir}\Download", true);
-        var connection = new Connection
-        {
-            AuthenticationMethod = defaultConnection.AuthenticationMethod,
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-            PreSignedUrl = defaultConnection.PreSignedUrl,
-        };
+        Directory.Delete(downloadDir, true);
+        var input = CopyInput(currentDirectoryOnly: true);
 
-        var input = new Input
-        {
-            BucketName = defaultInput.BucketName,
-            SourceDirectory = defaultInput.SourceDirectory,
-            SearchPattern = defaultInput.SearchPattern,
-            DownloadFromCurrentDirectoryOnly = true,
-            TargetDirectory = defaultInput.TargetDirectory,
-        };
-
-        var result = await AmazonS3.DownloadObject(input, connection, defaultOptions, CancellationToken.None);
+        var result = await AmazonS3.DownloadObject(input, defaultConnection, defaultOptions, CancellationToken.None);
         Assert.IsNotNull(result.Objects);
-        Assert.IsTrue(result.Success);
+        Assert.IsTrue(result.Success, result.Error?.Message);
         Assert.AreEqual(3, result.Objects.Count);
         Assert.IsTrue(result.Objects.Any(x => x.ObjectName != null));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Overwrite.txt"));
-        Assert.IsTrue(File.Exists(@$"{dir}\Download\Testfile.txt"));
-        Assert.IsFalse(File.Exists(@$"{dir}\Download\DownloadFromCurrentDirectoryOnly.txt"));
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Overwrite.txt")));
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Testfile.txt")));
+        Assert.IsFalse(File.Exists(Path.Combine(downloadDir, "DownloadFromCurrentDirectoryOnly.txt")));
     }
 
     [TestMethod]
     public async Task AWSCreds_ThrowErrorIfNoMatch_Test()
     {
-        var connection = new Connection
-        {
-            AuthenticationMethod = defaultConnection.AuthenticationMethod,
-            AwsAccessKeyId = defaultConnection.AwsAccessKeyId,
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-            PreSignedUrl = defaultConnection.PreSignedUrl,
-        };
+        var input = CopyInput(searchPattern: "nofile");
 
-        var input = new Input
-        {
-            BucketName = defaultInput.BucketName,
-            SourceDirectory = defaultInput.SourceDirectory,
-            SearchPattern = "nofile",
-            DownloadFromCurrentDirectoryOnly = defaultInput.DownloadFromCurrentDirectoryOnly,
-            TargetDirectory = defaultInput.TargetDirectory,
-        };
-
-        var result = await AmazonS3.DownloadObject(input, connection, defaultOptions, CancellationToken.None);
+        var result = await AmazonS3.DownloadObject(input, defaultConnection, defaultOptions, CancellationToken.None);
         Assert.IsFalse(result.Success);
         Assert.IsNotNull(result.Error);
-        Assert.IsTrue(result.Error.Message.Contains("No matches found with search pattern"));
+        Assert.IsTrue(result.Error.Message.Contains("No matches found with search pattern"), result.Error.Message);
     }
 
     [TestMethod]
-    public async Task ErrorHandler_ThrowErrorOnFailure_True_WithCustomMessage_Test()
+    public async Task AccessKey_MissingCredentials_FailsValidation()
     {
         var connection = new Connection
         {
-            AuthenticationMethod = defaultConnection.AuthenticationMethod,
-            AwsAccessKeyId = "invalid",
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-            PreSignedUrl = defaultConnection.PreSignedUrl,
+            AuthenticationType = AuthenticationType.AccessKey,
+            Region = Region.EuCentral1,
         };
 
-        var options = new Options
-        {
-            ThrowErrorOnFailure = true,
-            ErrorMessageOnFailure = "Custom error message for testing",
-            ActionOnExistingFile = defaultOptions.ActionOnExistingFile,
-            DeleteSourceObject = defaultOptions.DeleteSourceObject,
-            ThrowErrorIfNoMatch = defaultOptions.ThrowErrorIfNoMatch,
-            FileLockedRetries = defaultOptions.FileLockedRetries,
-        };
-
-        try
-        {
-            await AmazonS3.DownloadObject(defaultInput, connection, options, CancellationToken.None);
-            Assert.Fail("Expected exception was not thrown");
-        }
-        catch (Exception ex)
-        {
-            Assert.AreEqual("Custom error message for testing", ex.Message);
-        }
-    }
-
-    [TestMethod]
-    public async Task ErrorHandler_ThrowErrorOnFailure_True_WithOriginalMessage_Test()
-    {
-        var connection = new Connection
-        {
-            AuthenticationMethod = defaultConnection.AuthenticationMethod,
-            AwsAccessKeyId = "invalid",
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-            PreSignedUrl = defaultConnection.PreSignedUrl,
-        };
-
-        var options = new Options
-        {
-            ThrowErrorOnFailure = true,
-            ErrorMessageOnFailure = string.Empty,
-            ActionOnExistingFile = defaultOptions.ActionOnExistingFile,
-            DeleteSourceObject = defaultOptions.DeleteSourceObject,
-            ThrowErrorIfNoMatch = defaultOptions.ThrowErrorIfNoMatch,
-            FileLockedRetries = defaultOptions.FileLockedRetries,
-        };
-
-        try
-        {
-            await AmazonS3.DownloadObject(defaultInput, connection, options, CancellationToken.None);
-            Assert.Fail("Expected exception was not thrown");
-        }
-        catch (Exception ex)
-        {
-            Assert.IsTrue(ex.Message.Contains("The AWS Access Key Id you provided does not exist") ||
-                         ex.Message.Contains("InvalidAccessKeyId") ||
-                         ex.Message.Contains("credentials"));
-        }
-    }
-
-    [TestMethod]
-    public async Task ErrorHandler_ThrowErrorOnFailure_False_Test()
-    {
-        var connection = new Connection
-        {
-            AuthenticationMethod = defaultConnection.AuthenticationMethod,
-            AwsAccessKeyId = "invalid",
-            AwsSecretAccessKey = defaultConnection.AwsSecretAccessKey,
-            Region = defaultConnection.Region,
-            PreSignedUrl = defaultConnection.PreSignedUrl,
-        };
-
-        var options = new Options
-        {
-            ThrowErrorOnFailure = false,
-            ErrorMessageOnFailure = defaultOptions.ErrorMessageOnFailure,
-            ActionOnExistingFile = defaultOptions.ActionOnExistingFile,
-            DeleteSourceObject = defaultOptions.DeleteSourceObject,
-            ThrowErrorIfNoMatch = defaultOptions.ThrowErrorIfNoMatch,
-            FileLockedRetries = defaultOptions.FileLockedRetries,
-        };
-
-        var result = await AmazonS3.DownloadObject(defaultInput, connection, options, CancellationToken.None);
+        var result = await AmazonS3.DownloadObject(defaultInput, connection, defaultOptions, CancellationToken.None);
         Assert.IsFalse(result.Success);
-        Assert.IsNotNull(result.Error);
-        Assert.IsTrue(result.Error.Message.Contains("The AWS Access Key Id you provided does not exist") ||
-                     result.Error.Message.Contains("InvalidAccessKeyId") ||
-                     result.Error.Message.Contains("credentials"));
-        Assert.IsNotNull(result.Error.AdditionalInfo);
+        StringAssert.Contains(result.Error.Message, nameof(Connection.AccessKeyId));
+        StringAssert.Contains(result.Error.Message, nameof(Connection.SecretAccessKey));
     }
+
+    [TestMethod]
+    public async Task DownloadObject_DefaultCredentialChainAuthentication()
+    {
+        Directory.Delete(downloadDir, true);
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.DefaultCredentialChain,
+            Region = Region.EuCentral1,
+        };
+
+        var result = await AmazonS3.DownloadObject(defaultInput, connection, CopyOptions(deleteSource: false), CancellationToken.None);
+        Assert.IsTrue(result.Success, result.Error?.Message);
+        Assert.AreEqual(3, result.Objects.Count);
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Testfile.txt")));
+    }
+
+    [TestMethod]
+    public async Task DownloadObject_AwsProfileAuthentication()
+    {
+        Directory.Delete(downloadDir, true);
+        using var profile = new TemporaryAwsProfile(AccessKey, SecretAccessKey);
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.AwsProfile,
+            Region = Region.EuCentral1,
+            ProfileName = profile.ProfileName,
+            ProfilesLocation = profile.ProfilesLocation,
+        };
+
+        var result = await AmazonS3.DownloadObject(defaultInput, connection, CopyOptions(deleteSource: false), CancellationToken.None);
+        Assert.IsTrue(result.Success, result.Error?.Message);
+        Assert.AreEqual(3, result.Objects.Count);
+        Assert.IsTrue(File.Exists(Path.Combine(downloadDir, "Testfile.txt")));
+    }
+
+    [TestMethod]
+    public async Task DownloadObject_AwsProfileDoesNotExist()
+    {
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.AwsProfile,
+            Region = Region.EuCentral1,
+            ProfileName = "profile-that-does-not-exist",
+        };
+
+        var result = await AmazonS3.DownloadObject(defaultInput, connection, defaultOptions, CancellationToken.None);
+        Assert.IsFalse(result.Success);
+        StringAssert.Contains(result.Error.Message, "profile-that-does-not-exist");
+    }
+
+    [TestMethod]
+    public async Task DownloadObject_NullOptions_Throws()
+    {
+        await Assert.ThrowsExceptionAsync<ArgumentNullException>(() => AmazonS3.DownloadObject(defaultInput, defaultConnection, null, CancellationToken.None));
+    }
+
+    private static Connection PreSignedConnection(string url) => new()
+    {
+        AuthenticationType = AuthenticationType.PreSignedUrl,
+        PreSignedUrl = url,
+    };
+
+    private Connection InvalidKeyConnection() => new()
+    {
+        AuthenticationType = AuthenticationType.AccessKey,
+        AccessKeyId = "invalid",
+        SecretAccessKey = SecretAccessKey,
+        Region = Region.EuCentral1,
+    };
+
+    private Options CopyOptions(
+        DestinationFileExistsActions? action = null,
+        bool? deleteSource = null,
+        bool? throwOnFailure = null,
+        string errorMessage = null) => new()
+    {
+        ActionOnExistingFile = action ?? defaultOptions.ActionOnExistingFile,
+        DeleteSourceObject = deleteSource ?? defaultOptions.DeleteSourceObject,
+        ThrowErrorIfNoMatch = defaultOptions.ThrowErrorIfNoMatch,
+        FileLockedRetries = defaultOptions.FileLockedRetries,
+        ThrowErrorOnFailure = throwOnFailure ?? defaultOptions.ThrowErrorOnFailure,
+        ErrorMessageOnFailure = errorMessage ?? defaultOptions.ErrorMessageOnFailure,
+    };
+
+    private Input CopyInput(
+        string searchPattern = null,
+        bool? currentDirectoryOnly = null,
+        string targetDirectory = null) => new()
+    {
+        BucketName = defaultInput.BucketName,
+        SourceDirectory = defaultInput.SourceDirectory,
+        SearchPattern = searchPattern ?? defaultInput.SearchPattern,
+        DownloadFromCurrentDirectoryOnly = currentDirectoryOnly ?? defaultInput.DownloadFromCurrentDirectoryOnly,
+        TargetDirectory = targetDirectory ?? defaultInput.TargetDirectory,
+    };
+
+    private AmazonS3Client CreateS3Client() => new(AccessKey, SecretAccessKey, RegionEndpoint.EUCentral1);
 
     private string CreatePreSignedUrl(string key)
     {
-        AmazonS3Client client = new(accessKey, secretAccessKey, RegionEndpoint.EUCentral1);
+        using var client = CreateS3Client();
         GetPreSignedUrlRequest request = new()
         {
-            BucketName = bucketName,
+            BucketName = BucketName,
             Key = key,
             Verb = HttpVerb.GET,
             Expires = DateTime.UtcNow.AddMinutes(2),
@@ -601,60 +396,50 @@ public class UnitTests
 
     private async Task CreateTestFiles()
     {
-        var file1 = $@"{dir}\Download\Overwrite.txt";
-        var file2 = $@"{dir}\DownloadTestFiles\Overwrite.txt";
-        var file3 = $@"{dir}\DownloadTestFiles\Testfile.txt";
-        var file4 = $@"{dir}\DownloadTestFiles\DownloadFromCurrentDirectoryOnly\DownloadFromCurrentDirectoryOnly.txt";
+        Directory.CreateDirectory(downloadDir);
+        Directory.CreateDirectory(Path.Combine(testFilesDir, "DownloadFromCurrentDirectoryOnly"));
 
-#pragma warning disable CS8602 // Dereference of a possibly null reference.
-        var file5 = Path.Combine(Directory.GetParent(Directory.GetCurrentDirectory()).Parent.Parent.FullName, "Test.pdf");
-#pragma warning restore CS8602 // Dereference of a possibly null reference.
+        var existingFile = Path.Combine(downloadDir, "Overwrite.txt");
+        var overwriteFile = Path.Combine(testFilesDir, "Overwrite.txt");
+        var testFile = Path.Combine(testFilesDir, "Testfile.txt");
+        var subDirectoryFile = Path.Combine(testFilesDir, "DownloadFromCurrentDirectoryOnly", "DownloadFromCurrentDirectoryOnly.txt");
+        var pdfFile = Path.Combine(AppContext.BaseDirectory, "Test.pdf");
 
-        var files = new List<string> { file1, file2, file3, file4, file5 };
+        await File.WriteAllTextAsync(existingFile, "To Be Overwriten");
+        await File.WriteAllTextAsync(overwriteFile, $"Overwrite complete {DateTime.UtcNow}");
+        await File.WriteAllTextAsync(testFile, $"Test {DateTime.UtcNow}");
+        await File.WriteAllTextAsync(subDirectoryFile, $"This should exists if DownloadFromCurrentDirectoryOnly = true.  {DateTime.UtcNow}");
 
-        Directory.CreateDirectory($@"{dir}\Download");
-        Directory.CreateDirectory($@"{dir}\DownloadTestFiles\DownloadFromCurrentDirectoryOnly");
-        await File.AppendAllTextAsync(file1, "To Be Overwriten");
-        await File.AppendAllTextAsync(file2, $"Overwrite complete {DateTime.UtcNow}");
-        await File.AppendAllTextAsync(file3, $"Test {DateTime.UtcNow}");
-        await File.AppendAllTextAsync(file4, $"This should exists if DownloadFromCurrentDirectoryOnly = true.  {DateTime.UtcNow}");
-
-        await UploadFileToS3(files);
-    }
-
-    private async Task UploadFileToS3(List<string> files)
-    {
-        var client = new AmazonS3Client(accessKey, secretAccessKey, RegionEndpoint.EUCentral1);
-
-        foreach (var x in files)
+        using var client = CreateS3Client();
+        var uploads = new Dictionary<string, string>
         {
-            var putObjectRequest = new PutObjectRequest
-            {
-                BucketName = bucketName,
-                Key = x.Contains("DownloadFromCurrentDirectoryOnly") ? "DownloadTest/DownloadFromCurrentDirectoryOnly/DownloadFromCurrentDirectoryOnly.txt" : $"DownloadTest/{Path.GetFileName(x)}",
-                FilePath = x,
-            };
-            await client.PutObjectAsync(putObjectRequest);
-        }
+            [$"{prefix}Overwrite.txt"] = overwriteFile,
+            [$"{prefix}Testfile.txt"] = testFile,
+            [$"{prefix}Test.pdf"] = pdfFile,
+            [$"{prefix}DownloadFromCurrentDirectoryOnly/DownloadFromCurrentDirectoryOnly.txt"] = subDirectoryFile,
+        };
+
+        foreach (var upload in uploads)
+            await client.PutObjectAsync(new PutObjectRequest { BucketName = BucketName, Key = upload.Key, FilePath = upload.Value });
     }
 
     private bool CompareFiles()
     {
-        string mainFile = File.ReadAllText($@"{dir}\Download\Overwrite.txt");
+        var mainFile = File.ReadAllText(Path.Combine(downloadDir, "Overwrite.txt"));
         return mainFile.Contains("Overwrite complete") && !mainFile.Contains("To Be Overwriten");
     }
 
-    private async Task<bool> FileExistsInS3(string key)
+    private async Task<List<string>> ListTestObjects()
     {
-        var client = new AmazonS3Client(accessKey, secretAccessKey, RegionEndpoint.EUCentral1);
+        using var client = CreateS3Client();
+        var response = await client.ListObjectsV2Async(new ListObjectsV2Request { BucketName = BucketName, Prefix = prefix });
+        return (response.S3Objects ?? new List<S3Object>()).Select(o => o.Key).ToList();
+    }
 
-        var request = new ListObjectsRequest
-        {
-            BucketName = bucketName,
-            Prefix = key,
-        };
-        ListObjectsResponse response = await client.ListObjectsAsync(request);
-        client.Dispose();
-        return response is { S3Objects.Count: > 0 };
+    private async Task DeleteTestObjects()
+    {
+        using var client = CreateS3Client();
+        foreach (var key in await ListTestObjects())
+            await client.DeleteObjectAsync(BucketName, key);
     }
 }

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Frends.AmazonS3.DownloadObject.Enums;
 
 namespace Frends.AmazonS3.DownloadObject.Definitions;
 

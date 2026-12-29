@@ -7,7 +7,7 @@
 - The Task now also targets .NET 10.
 ### Changed
 - **[Breaking Change]** Renamed `AwsAccessKeyId` to `AccessKeyId` and `AwsSecretAccessKey` to `SecretAccessKey` in Connection.
-unknown regions no longer fall back to `EuWest1`.
+- **[Breaking Change]** Renamed Region `CnNorthWest1` to `CnNorthwest1`. Region now defaults to `Undefined` instead of `EuWest1`, and unknown regions no longer fall back to `EuWest1`.
 - **[Breaking Change]** `Connection.AuthenticationMethod` was replaced by `Connection.AuthenticationType`. Pre-signed URL is now one of its values (`PreSignedUrl`), and the former `AwsCredentials` method corresponds to `AccessKey`. The default is now `DefaultCredentialChain`.
 
 ## [3.5.0] - 2026-09-23
