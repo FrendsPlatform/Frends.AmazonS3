@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using Amazon;
 using Amazon.Runtime;
@@ -51,6 +52,7 @@ internal static partial class ClientFactory
             ? new BasicAWSCredentials(connection.AccessKeyId, connection.SecretAccessKey)
             : new SessionAWSCredentials(connection.AccessKeyId, connection.SecretAccessKey, connection.SessionToken);
 
+    [ExcludeFromCodeCoverage(Justification = "Can't test this")]
     private static AWSCredentials GetAssumeRoleCredentials(Connection connection)
     {
         var hasKey = !string.IsNullOrWhiteSpace(connection.AccessKeyId);

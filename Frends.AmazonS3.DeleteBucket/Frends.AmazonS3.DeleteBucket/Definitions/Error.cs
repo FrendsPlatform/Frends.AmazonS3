@@ -1,4 +1,4 @@
-﻿namespace Frends.AmazonS3.DeleteBucket.Definitions;
+namespace Frends.AmazonS3.DeleteBucket.Definitions;
 
 /// <summary>
 /// Error information for task operations.

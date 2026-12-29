@@ -1,4 +1,4 @@
-﻿namespace Frends.AmazonS3.DeleteBucket.Definitions;
+namespace Frends.AmazonS3.DeleteBucket.Definitions;
 
 /// <summary>
 /// Result object returned by the DeleteBucket task containing operation status and error information.
