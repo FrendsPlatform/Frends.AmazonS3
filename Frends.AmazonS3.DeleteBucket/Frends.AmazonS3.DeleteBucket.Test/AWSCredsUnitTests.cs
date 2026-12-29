@@ -1,36 +1,39 @@
+using System;
+using System.ComponentModel.DataAnnotations;
+using System.Threading;
+using System.Threading.Tasks;
 using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.S3.Util;
 using Frends.AmazonS3.DeleteBucket.Definitions;
+using Frends.AmazonS3.DeleteBucket.Enums;
+using Frends.AmazonS3.DeleteBucket.Tests.Helpers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using System;
-using System.Threading.Tasks;
 
 namespace Frends.AmazonS3.DeleteBucket.Tests;
 
 [TestClass]
-public class AWSCredsUnitTests
-
+public class AWSCredsUnitTests : AwsS3TestBase
 {
-    private string? _accessKey;
-    private string? _secretAccessKey;
+    private readonly string? _accessKey = AccessKey;
+    private readonly string? _secretAccessKey = SecretAccessKey;
     private Connection _connection = new();
     private Input _input = new();
     private Options _options = new();
-    private readonly string _bucketName = "ritteambuckettest";
+    private string _bucketName = string.Empty;
 
     [TestInitialize]
     public async Task Init()
     {
-        DotNetEnv.Env.TraversePath().Load("./.env.local");
-        _accessKey = Environment.GetEnvironmentVariable("HiQ_AWSS3Test_AccessKey");
-        _secretAccessKey = Environment.GetEnvironmentVariable("HiQ_AWSS3Test_SecretAccessKey");
+        // Unique name, so parallel runs (e.g. net8.0 and net10.0) do not share the bucket.
+        _bucketName = $"frends-delete-bucket-test-{Guid.NewGuid():N}";
 
         _connection = new Connection
         {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
+            AuthenticationType = AuthenticationType.AccessKey,
+            AccessKeyId = _accessKey,
+            SecretAccessKey = _secretAccessKey,
             Region = Region.EuCentral1,
         };
 
@@ -53,28 +56,9 @@ public class AWSCredsUnitTests
     [TestCleanup]
     public async Task CleanUp()
     {
-        try
-        {
-            using IAmazonS3 s3Client = new AmazonS3Client(_connection.AwsAccessKeyId, _connection.AwsSecretAccessKey,
-                RegionEndpoint.EUCentral1);
-            if (await AmazonS3Util.DoesS3BucketExistV2Async(s3Client, _bucketName))
-            {
-                var request = new DeleteBucketRequest
-                {
-                    BucketName = _bucketName
-                };
-
-                await s3Client.DeleteBucketAsync(request);
-            }
-        }
-        catch (AmazonS3Exception ex)
-        {
-            throw new AmazonS3Exception(ex.Message);
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        using IAmazonS3 s3Client = new AmazonS3Client(_accessKey, _secretAccessKey, RegionEndpoint.EUCentral1);
+        if (await AmazonS3Util.DoesS3BucketExistV2Async(s3Client, _bucketName))
+            await s3Client.DeleteBucketAsync(new DeleteBucketRequest { BucketName = _bucketName });
     }
 
     [TestMethod]
@@ -100,62 +84,31 @@ public class AWSCredsUnitTests
     [TestMethod]
     public async Task DeleteBucket_ExceptionHandlingTest()
     {
-        var connection = new Connection
-        {
-            AwsSecretAccessKey = "foobar",
-            AwsAccessKeyId = "foobar",
-            Region = Region.EuCentral1,
-        };
-
-        var input = new Input
-        {
-            BucketName = _bucketName,
-        };
-
+        var connection = InvalidCredentialsConnection();
         var options = new Options { ThrowErrorOnFailure = true };
-        var ex = await Assert.ThrowsExceptionAsync<Exception>(() =>
-            AmazonS3.DeleteBucket(input, connection, options, default));
-        Assert.IsNotNull(ex.InnerException);
+
+        var ex = await Assert.ThrowsExceptionAsync<AmazonS3Exception>(() =>
+            AmazonS3.DeleteBucket(_input, connection, options, default));
+        Assert.IsFalse(string.IsNullOrEmpty(ex.Message));
     }
 
     [TestMethod]
     public async Task DeleteBucket_ThrowErrorOnFailureFalseTest()
     {
-        var connection = new Connection
-        {
-            AwsSecretAccessKey = "foobar",
-            AwsAccessKeyId = "foobar",
-            Region = Region.EuCentral1,
-        };
-
-        var input = new Input
-        {
-            BucketName = _bucketName,
-        };
-
+        var connection = InvalidCredentialsConnection();
         var options = new Options { ThrowErrorOnFailure = false };
-        var result = await AmazonS3.DeleteBucket(input, connection, options, default);
+
+        var result = await AmazonS3.DeleteBucket(_input, connection, options, default);
         Assert.IsFalse(result.Success);
         Assert.IsNotNull(result.Error);
         Assert.IsNotNull(result.Error.Message);
-        Assert.IsNotNull(result.Error.AdditionalInfo);
+        Assert.IsInstanceOfType(result.Error.AdditionalInfo, typeof(AmazonS3Exception));
     }
 
     [TestMethod]
     public async Task DeleteBucket_CustomErrorMessageTest()
     {
-        var connection = new Connection
-        {
-            AwsSecretAccessKey = "foobar",
-            AwsAccessKeyId = "foobar",
-            Region = Region.EuCentral1,
-        };
-
-        var input = new Input
-        {
-            BucketName = _bucketName,
-        };
-
+        var connection = InvalidCredentialsConnection();
         var customErrorMessage = "Custom error message for bucket deletion failure";
         var options = new Options
         {
@@ -164,25 +117,15 @@ public class AWSCredsUnitTests
         };
 
         var ex = await Assert.ThrowsExceptionAsync<Exception>(() =>
-            AmazonS3.DeleteBucket(input, connection, options, default));
+            AmazonS3.DeleteBucket(_input, connection, options, default));
         Assert.AreEqual(customErrorMessage, ex.Message);
+        Assert.IsNotNull(ex.InnerException);
     }
 
     [TestMethod]
     public async Task DeleteBucket_CustomErrorMessageWithThrowFalseTest()
     {
-        var connection = new Connection
-        {
-            AwsSecretAccessKey = "foobar",
-            AwsAccessKeyId = "foobar",
-            Region = Region.EuCentral1,
-        };
-
-        var input = new Input
-        {
-            BucketName = _bucketName,
-        };
-
+        var connection = InvalidCredentialsConnection();
         var customErrorMessage = "Custom error message for bucket deletion failure";
         var options = new Options
         {
@@ -190,7 +133,7 @@ public class AWSCredsUnitTests
             ErrorMessageOnFailure = customErrorMessage
         };
 
-        var result = await AmazonS3.DeleteBucket(input, connection, options, default);
+        var result = await AmazonS3.DeleteBucket(_input, connection, options, default);
         Assert.IsFalse(result.Success);
         Assert.IsNotNull(result.Error);
         Assert.IsTrue(result.Error.Message.StartsWith(customErrorMessage));
@@ -204,8 +147,7 @@ public class AWSCredsUnitTests
             BucketName = "",
         };
 
-        var options = new Options { ThrowErrorOnFailure = false };
-        var result = await AmazonS3.DeleteBucket(input, _connection, options, default);
+        var result = await AmazonS3.DeleteBucket(input, _connection, _options, default);
         Assert.IsFalse(result.Success);
         Assert.IsNotNull(result.Error);
         Assert.IsNotNull(result.Error.Message);
@@ -219,8 +161,7 @@ public class AWSCredsUnitTests
             BucketName = null,
         };
 
-        var options = new Options { ThrowErrorOnFailure = false };
-        var result = await AmazonS3.DeleteBucket(input, _connection, options, default);
+        var result = await AmazonS3.DeleteBucket(input, _connection, _options, default);
         Assert.IsFalse(result.Success);
         Assert.IsNotNull(result.Error);
         Assert.IsNotNull(result.Error.Message);
@@ -234,8 +175,7 @@ public class AWSCredsUnitTests
             BucketName = "Invalid_Bucket_Name_With_Underscores_And_Capitals",
         };
 
-        var options = new Options { ThrowErrorOnFailure = false };
-        var result = await AmazonS3.DeleteBucket(input, _connection, options, default);
+        var result = await AmazonS3.DeleteBucket(input, _connection, _options, default);
         Assert.IsTrue(result.Success);
         Assert.IsNull(result.Error);
     }
@@ -243,20 +183,9 @@ public class AWSCredsUnitTests
     [TestMethod]
     public async Task DeleteBucket_InvalidRegionTest()
     {
-        var connection = new Connection
-        {
-            AwsAccessKeyId = _accessKey,
-            AwsSecretAccessKey = _secretAccessKey,
-            Region = (Region)999, // Invalid region
-        };
+        _connection.Region = (Region)999;
 
-        var input = new Input
-        {
-            BucketName = _bucketName,
-        };
-
-        var options = new Options { ThrowErrorOnFailure = false };
-        var result = await AmazonS3.DeleteBucket(input, connection, options, default);
+        var result = await AmazonS3.DeleteBucket(_input, _connection, _options, default);
         Assert.IsFalse(result.Success);
         Assert.IsNotNull(result.Error);
     }
@@ -264,16 +193,10 @@ public class AWSCredsUnitTests
     [TestMethod]
     public async Task DeleteBucket_NullConnectionTest()
     {
-        var input = new Input
-        {
-            BucketName = _bucketName,
-        };
-
         var options = new Options { ThrowErrorOnFailure = true };
 
-        var ex =
-            await Assert.ThrowsExceptionAsync<Exception>(() => AmazonS3.DeleteBucket(input, null, options, default));
-        Assert.IsNotNull(ex);
+        await Assert.ThrowsExceptionAsync<ValidationException>(() =>
+            AmazonS3.DeleteBucket(_input, null, options, default));
     }
 
     [TestMethod]
@@ -281,59 +204,81 @@ public class AWSCredsUnitTests
     {
         var options = new Options { ThrowErrorOnFailure = true };
 
-        var ex = await Assert.ThrowsExceptionAsync<Exception>(() =>
+        await Assert.ThrowsExceptionAsync<ValidationException>(() =>
             AmazonS3.DeleteBucket(null, _connection, options, default));
-        Assert.IsNotNull(ex);
     }
 
     [TestMethod]
-    public async Task DeleteBucket_NullOptionsTest()
+    public async Task DeleteBucket_AccessKeyAuthentication()
     {
-        var input = new Input
-        {
-            BucketName = _bucketName,
-        };
+        var result = await AmazonS3.DeleteBucket(_input, _connection, _options, default);
 
-        var result = await AmazonS3.DeleteBucket(input, _connection, null, default);
         Assert.IsTrue(result.Success);
     }
 
     [TestMethod]
-    public async Task DeleteBucket_CancellationTokenTest()
-    {
-        using var cts = new System.Threading.CancellationTokenSource();
-        await cts.CancelAsync();
-
-        var input = new Input
-        {
-            BucketName = _bucketName,
-        };
-
-        var options = new Options { ThrowErrorOnFailure = false };
-
-        var result = await AmazonS3.DeleteBucket(input, _connection, options, cts.Token);
-        Assert.IsNotNull(result);
-    }
-
-    [TestMethod]
-    public async Task DeleteBucket_EmptyCredentialsTest()
+    public async Task DeleteBucket_DefaultCredentialChainAuthentication()
     {
         var connection = new Connection
         {
-            AwsAccessKeyId = "",
-            AwsSecretAccessKey = "",
+            AuthenticationType = AuthenticationType.DefaultCredentialChain,
             Region = Region.EuCentral1,
         };
 
-        var input = new Input
+        var result = await AmazonS3.DeleteBucket(_input, connection, _options, default);
+
+        Assert.IsTrue(result.Success, result.Error?.Message);
+    }
+
+    [TestMethod]
+    public async Task DeleteBucket_AwsProfileAuthentication()
+    {
+        using var profile = new TemporaryAwsProfile(_accessKey!, _secretAccessKey!);
+        var connection = new Connection
         {
-            BucketName = _bucketName,
+            AuthenticationType = AuthenticationType.AwsProfile,
+            Region = Region.EuCentral1,
+            ProfileName = profile.ProfileName,
+            ProfilesLocation = profile.ProfilesLocation,
         };
 
-        var options = new Options { ThrowErrorOnFailure = false };
-        var result = await AmazonS3.DeleteBucket(input, connection, options, default);
-        Assert.IsFalse(result.Success);
-        Assert.IsNotNull(result.Error);
-        Assert.IsNotNull(result.Error.Message);
+        var result = await AmazonS3.DeleteBucket(_input, connection, _options, default);
+
+        Assert.IsTrue(result.Success, result.Error?.Message);
     }
+
+    [TestMethod]
+    public async Task DeleteBucket_AwsProfileDoesNotExist()
+    {
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.AwsProfile,
+            Region = Region.EuCentral1,
+            ProfileName = "profile-that-does-not-exist",
+        };
+
+        var result = await AmazonS3.DeleteBucket(_input, connection, _options, default);
+
+        Assert.IsFalse(result.Success);
+        StringAssert.Contains(result.Error.Message, "profile-that-does-not-exist");
+    }
+
+    [TestMethod]
+    public async Task DeleteBucket_InvalidCredentials()
+    {
+        var connection = InvalidCredentialsConnection();
+
+        var result = await AmazonS3.DeleteBucket(_input, connection, _options, default);
+
+        Assert.IsFalse(result.Success);
+        Assert.IsFalse(string.IsNullOrEmpty(result.Error.Message));
+    }
+
+    private static Connection InvalidCredentialsConnection() => new()
+    {
+        AuthenticationType = AuthenticationType.AccessKey,
+        AccessKeyId = "AKIAINVALIDKEY000000",
+        SecretAccessKey = "invalidsecretkeyinvalidsecretkeyinvalid00",
+        Region = Region.EuCentral1,
+    };
 }

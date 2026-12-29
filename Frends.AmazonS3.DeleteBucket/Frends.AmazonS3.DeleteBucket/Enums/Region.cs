@@ -1,4 +1,4 @@
-﻿namespace Frends.AmazonS3.DeleteBucket.Definitions;
+namespace Frends.AmazonS3.DeleteBucket.Enums;
 
 /// <summary>
 /// AWS regions.
@@ -6,6 +6,7 @@
 public enum Region
 {
 #pragma warning disable CS1591 // AWS region(s). No need for specific XML.
+    Undefined,
     AfSouth1,
     ApEast1,
     ApNortheast1,
@@ -16,7 +17,7 @@ public enum Region
     ApSoutheast2,
     CaCentral1,
     CnNorth1,
-    CnNorthWest1,
+    CnNorthwest1,
     EuCentral1,
     EuNorth1,
     EuSouth1,
@@ -28,6 +29,6 @@ public enum Region
     UsEast1,
     UsEast2,
     UsWest1,
-    UsWest2
+    UsWest2,
 #pragma warning restore CS1591
 }
