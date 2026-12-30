@@ -1,9 +1,9 @@
 # Frends.AmazonS3.UploadObject
 Frends Task for uploading objects to Amazon S3.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT) 
-[![Build](https://github.com/FrendsPlatform/Frends.AmazonS3/actions/workflows/UploadObject_build_and_test_on_main.yml/badge.svg)](https://github.com/FrendsPlatform/Frends.AmazonS3/actions)
-![Coverage](https://app-github-custom-badges.azurewebsites.net/Badge?key=FrendsPlatform/Frends.AmazonS3/Frends.AmazonS3.UploadObject|main)
+[![Build status](https://github.com/FrendsPlatform/Frends.AmazonS3/actions/workflows/UploadObject.yml/badge.svg)](https://github.com/FrendsPlatform/Frends.AmazonS3/actions/workflows/UploadObject.yml)
+![Code Coverage](https://app-github-custom-badges.azurewebsites.net/Badge?key=FrendsPlatform/Frends.AmazonS3/Frends.AmazonS3.UploadObject|main)
+[![Repository License](https://img.shields.io/github/license/FrendsPlatform/Frends.AmazonS3?label=License)](https://github.com/FrendsPlatform/Frends.AmazonS3/blob/main/LICENSE)
 
 # Installing
 
