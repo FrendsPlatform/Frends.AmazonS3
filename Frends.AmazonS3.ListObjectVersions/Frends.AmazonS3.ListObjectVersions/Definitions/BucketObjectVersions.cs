@@ -1,4 +1,4 @@
-﻿namespace Frends.AmazonS3.ListObjectVersions.Definitions;
+namespace Frends.AmazonS3.ListObjectVersions.Definitions;
 
 /// <summary>
 /// Object data.

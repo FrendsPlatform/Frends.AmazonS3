@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace Frends.AmazonS3.ListObjectVersions.Definitions;
 

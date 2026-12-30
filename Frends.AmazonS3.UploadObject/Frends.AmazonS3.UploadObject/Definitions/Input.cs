@@ -1,5 +1,6 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using Frends.AmazonS3.UploadObject.Enums;
 
 namespace Frends.AmazonS3.UploadObject.Definitions;
 

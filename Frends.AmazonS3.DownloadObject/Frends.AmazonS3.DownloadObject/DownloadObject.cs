@@ -1,17 +1,16 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Frends.AmazonS3.DownloadObject.Definitions;
+using Frends.AmazonS3.DownloadObject.Enums;
 using Frends.AmazonS3.DownloadObject.Helpers;
 
 namespace Frends.AmazonS3.DownloadObject;
@@ -38,12 +37,14 @@ public static partial class AmazonS3
 
         try
         {
-            if (connection.AuthenticationMethod is AuthenticationMethods.AwsCredentials)
+            ValidationHandler.Run(input, connection, options);
+
+            if (connection.AuthenticationType is not AuthenticationType.PreSignedUrl)
             {
                 var mask = new Regex(input.SearchPattern.Replace(".", "[.]").Replace("*", ".*").Replace("?", "."));
                 var targetPath = input.SourceDirectory + input.SearchPattern;
 
-                using AmazonS3Client client = new(connection.AwsAccessKeyId, connection.AwsSecretAccessKey, RegionSelection(connection.Region));
+                using var client = ClientFactory.Create(connection);
 
                 var clientRequest = new ListObjectsV2Request
                 {
@@ -74,9 +75,6 @@ public static partial class AmazonS3
             }
             else
             {
-                if (string.IsNullOrWhiteSpace(connection.PreSignedUrl))
-                    throw new Exception("AWS pre-signed URL required.");
-
                 var responseStream = await Client.GetStreamAsync(connection.PreSignedUrl, cancellationToken);
                 var nameFromUri = RegexCatalog.ObjectNameFromUri().Match(connection.PreSignedUrl);
                 var fileName = nameFromUri.Value;
@@ -95,11 +93,11 @@ public static partial class AmazonS3
         }
         catch (Exception ex)
         {
-            return ErrorHandler.Handle(ex, options, result);
+            return ex.Handle(options, result);
         }
     }
 
-    private static async Task<SingleResultObject> WriteToFile(GetObjectResponse getObjectResponse, Stream preSignedStream, AmazonS3Client amazonS3Client, S3Object fileObject, Options options, string fullPath, CancellationToken cancellationToken)
+    private static async Task<SingleResultObject> WriteToFile(GetObjectResponse getObjectResponse, Stream preSignedStream, IAmazonS3 amazonS3Client, S3Object fileObject, Options options, string fullPath, CancellationToken cancellationToken)
     {
         var file = fileObject != null ? fileObject.Key.Split('/').Last() : Path.GetFileName(fullPath);
         var sourceDeleted = false;
@@ -143,7 +141,7 @@ public static partial class AmazonS3
 
             return new SingleResultObject(file, fullPath, options.ActionOnExistingFile is DestinationFileExistsActions.Overwrite, sourceDeleted, null);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             throw new Exception($"WriteToFile error: {ex}");
         }
@@ -166,13 +164,13 @@ public static partial class AmazonS3
 
             throw new Exception($"FileLocked error: {fullPath} was locked. Max Options.FileLockedRetries = {fileLockedRetries} exceeded.");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             throw new Exception($"FileLocked error: {ex}");
         }
     }
 
-    private static async Task<bool> DeleteSourceFile(AmazonS3Client client, string bucketName, string key, CancellationToken cancellationToken)
+    private static async Task<bool> DeleteSourceFile(IAmazonS3 client, string bucketName, string key, CancellationToken cancellationToken)
     {
         try
         {
@@ -186,41 +184,9 @@ public static partial class AmazonS3
 
             return !string.IsNullOrEmpty(deleted.DeleteMarker) && bool.Parse(deleted.DeleteMarker);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             throw new Exception($"DeleteSourceFile error: {ex}");
         }
-    }
-
-    [ExcludeFromCodeCoverage(Justification = "There's no way to test them all.")]
-    private static RegionEndpoint RegionSelection(Region region)
-    {
-        return region switch
-        {
-            Region.AfSouth1 => RegionEndpoint.AFSouth1,
-            Region.ApEast1 => RegionEndpoint.APEast1,
-            Region.ApNortheast1 => RegionEndpoint.APNortheast1,
-            Region.ApNortheast2 => RegionEndpoint.APNortheast2,
-            Region.ApNortheast3 => RegionEndpoint.APNortheast3,
-            Region.ApSouth1 => RegionEndpoint.APSouth1,
-            Region.ApSoutheast1 => RegionEndpoint.APSoutheast1,
-            Region.ApSoutheast2 => RegionEndpoint.APSoutheast2,
-            Region.CaCentral1 => RegionEndpoint.CACentral1,
-            Region.CnNorth1 => RegionEndpoint.CNNorth1,
-            Region.CnNorthWest1 => RegionEndpoint.CNNorthWest1,
-            Region.EuCentral1 => RegionEndpoint.EUCentral1,
-            Region.EuNorth1 => RegionEndpoint.EUNorth1,
-            Region.EuSouth1 => RegionEndpoint.EUSouth1,
-            Region.EuWest1 => RegionEndpoint.EUWest1,
-            Region.EuWest2 => RegionEndpoint.EUWest2,
-            Region.EuWest3 => RegionEndpoint.EUWest3,
-            Region.MeSouth1 => RegionEndpoint.MESouth1,
-            Region.SaEast1 => RegionEndpoint.SAEast1,
-            Region.UsEast1 => RegionEndpoint.USEast1,
-            Region.UsEast2 => RegionEndpoint.USEast2,
-            Region.UsWest1 => RegionEndpoint.USWest1,
-            Region.UsWest2 => RegionEndpoint.USWest2,
-            _ => RegionEndpoint.EUWest1,
-        };
     }
 }

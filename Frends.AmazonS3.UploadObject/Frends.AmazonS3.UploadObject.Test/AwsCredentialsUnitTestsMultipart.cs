@@ -1,14 +1,15 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Frends.AmazonS3.UploadObject.Definitions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace Frends.AmazonS3.UploadObject.Tests;
 
@@ -23,39 +24,11 @@ public class AwsCredentialsUnitTestsMultipart : AwsS3TestBase
     [TestInitialize]
     public void Initialize()
     {
-        input = new Input
-        {
-            SourceDirectory = Path.Combine(dir, "AWS"),
-            FileMask = null,
-            TargetDirectory = "Upload2023/",
-            BucketName = BucketName,
-            UploadFromCurrentDirectoryOnly = false,
-            PreserveFolderStructure = false,
-            DeleteSource = false,
-        };
-
-        connection = new Connection
-        {
-            AuthenticationMethod = AuthenticationMethod.AwsCredentials,
-            PreSignedUrl = null,
-            AwsAccessKeyId = AccessKey,
-            AwsSecretAccessKey = SecretAccessKey,
-            Region = Region.EuCentral1,
-            Overwrite = false,
-            ReturnListOfObjectKeys = false,
-            UseMultipartUpload = true,
-            GatherDebugLog = true,
-            Acl = default,
-            UseAcl = false,
-            PartSize = 100,
-        };
-
-        options = new Options
-        {
-            ThrowErrorIfNoMatch = false,
-            ThrowErrorOnFailure = false,
-            ErrorMessageOnFailure = ""
-        };
+        input = NewInput(Path.Combine(dir, "AWS"));
+        connection = DefaultConnection();
+        connection.UseMultipartUpload = true;
+        connection.PartSize = 100;
+        options = DefaultOptions();
 
         Directory.CreateDirectory(Path.Combine(dir, "AWS"));
 
@@ -64,7 +37,7 @@ public class AwsCredentialsUnitTestsMultipart : AwsS3TestBase
             Path.Combine(dir, "AWS", "test1.txt"),
             Path.Combine(dir, "AWS", "test2")
         };
-        long targetSizeInBytes = 6L * 1024L * 1024L; // 6 GB in bytes
+        long targetSizeInBytes = 6L * 1024L * 1024L; // 6 MB in bytes
 
         foreach (var file in fileList)
             if (!File.Exists(file))
@@ -79,23 +52,18 @@ public class AwsCredentialsUnitTestsMultipart : AwsS3TestBase
             Directory.Delete(awsDirectory, true);
 
         using var client = new AmazonS3Client(AccessKey, SecretAccessKey, RegionEndpoint.EUCentral1);
-        var listObjectRequest = new ListObjectsRequest
-        {
-            BucketName = BucketName
-        };
-        var response = await client.ListObjectsAsync(listObjectRequest);
+        var response = await client.ListObjectsAsync(new ListObjectsRequest { BucketName = BucketName });
         var objects = response.S3Objects;
 
         if (objects == null) return;
 
         foreach (var obj in objects)
         {
-            var deleteObjectRequest = new DeleteObjectRequest
+            await client.DeleteObjectAsync(new DeleteObjectRequest
             {
                 BucketName = obj.BucketName,
                 Key = obj.Key,
-            };
-            await client.DeleteObjectAsync(deleteObjectRequest);
+            });
         }
     }
 
@@ -112,37 +80,25 @@ public class AwsCredentialsUnitTestsMultipart : AwsS3TestBase
     [TestMethod]
     public async Task AwsCredentials_Missing_FailOnErrorResponse_False()
     {
-        connection.AwsAccessKeyId = null;
-        connection.AwsSecretAccessKey = "";
-
-        options = new Options
-        {
-            ThrowErrorIfNoMatch = false,
-            ThrowErrorOnFailure = false,
-            ErrorMessageOnFailure = ""
-        };
+        connection.AccessKeyId = null;
+        connection.SecretAccessKey = "";
 
         var result = await AmazonS3.UploadObject(input, connection, options, CancellationToken.None);
         Assert.AreEqual(0, result.Objects.Count);
         Assert.IsFalse(result.Success);
-        Assert.IsTrue(result.DebugLog.Contains("Please authenticate"));
+        StringAssert.Contains(result.Error.Message, "AccessKeyId");
     }
 
     [TestMethod]
     public async Task AwsCredentials_Missing_ThrowErrorOnFailure_True()
     {
-        connection.AwsAccessKeyId = null;
-        connection.AwsSecretAccessKey = "";
-        options = new Options
-        {
-            ThrowErrorIfNoMatch = false,
-            ThrowErrorOnFailure = true,
-            ErrorMessageOnFailure = ""
-        };
+        connection.AccessKeyId = null;
+        connection.SecretAccessKey = "";
+        options.ThrowErrorOnFailure = true;
 
-        var ex = await Assert.ThrowsExceptionAsync<Exception>(async () =>
+        var ex = await Assert.ThrowsExceptionAsync<ValidationException>(async () =>
             await AmazonS3.UploadObject(input, connection, options, CancellationToken.None));
-        Assert.IsTrue(ex.Message.Contains("Please authenticate"));
+        Assert.IsTrue(ex.Message.Contains("AccessKeyId"));
     }
 
     private static void CreateDummyFile(string filePath, long targetSizeInBytes)
@@ -160,8 +116,6 @@ public class AwsCredentialsUnitTestsMultipart : AwsS3TestBase
             int bytesToWrite = (int)Math.Min(buffer.Length, targetSizeInBytes - bytesWritten);
             fileStream.Write(buffer, 0, bytesToWrite);
             bytesWritten += bytesToWrite;
-
-            Console.WriteLine($"Progress: {bytesWritten / (1024 * 1024)} MB / 6144 MB");
         }
     }
 }

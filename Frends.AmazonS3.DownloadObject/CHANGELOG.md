@@ -1,5 +1,20 @@
 ﻿# Changelog
 
+## [4.0.0] - 2026-12-29
+
+### Added
+
+- Added authentication types for AWS credentials: access key (with optional session token), default credential chain, assume role and AWS profile.
+- Added `Undefined` to the Region options, which uses the region from the environment or AWS configuration.
+- The Task now also targets .NET 10.
+
+### Changed
+
+- [Breaking] Renamed `AwsAccessKeyId` to `AccessKeyId` and `AwsSecretAccessKey` to `SecretAccessKey` in Connection.
+- [Breaking] `Connection.AuthenticationMethod` was replaced by `Connection.AuthenticationType`. Pre-signed URL is now one of its values (`PreSignedUrl`), and the former `AwsCredentials` method corresponds to `AccessKey`. The default is now `DefaultCredentialChain`.
+- [Breaking] Renamed Region `CnNorthWest1` to `CnNorthwest1`. Region now defaults to `Undefined` instead of `EuWest1`, and unknown regions no longer fall back to `EuWest1`.
+- [Breaking] Error messages may change, for example for missing credentials or a missing pre-signed URL, which are now reported by validation. When `ThrowErrorOnFailure` is true and `ErrorMessageOnFailure` is empty, the original exception is rethrown; a custom message now wraps the original exception. Cancellation is no longer converted into a failed Result.
+
 ## [3.0.0] - 2025-07-17
 
 ## [Breaking] Major refactoring - restructured parameters into Input, Connection, and Options classes with improved error handling

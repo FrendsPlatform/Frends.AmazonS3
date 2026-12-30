@@ -1,8 +1,7 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
-using Amazon.S3;
 using Frends.AmazonS3.ListObjectVersions.Definitions;
 using Frends.AmazonS3.ListObjectVersions.Helpers;
 
@@ -30,14 +29,9 @@ public static class AmazonS3
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(connection.AwsSecretAccessKey) ||
-                string.IsNullOrWhiteSpace(connection.AwsAccessKeyId))
-            {
-                throw new ArgumentException("AWS credentials missing.", nameof(connection));
-            }
+            ValidationHandler.Run(input, connection, options);
 
-            var region = AmazonS3Handler.RegionSelection(connection.Region);
-            using var client = new AmazonS3Client(connection.AwsAccessKeyId, connection.AwsSecretAccessKey, region);
+            using var client = ClientFactory.Create(connection);
             await AmazonS3Handler.CheckVersioningSetup(client, input, cancellationToken).ConfigureAwait(false);
             var result = await AmazonS3Handler.ListObjectVersions(client, input, options, cancellationToken)
                 .ConfigureAwait(false);
@@ -46,7 +40,7 @@ public static class AmazonS3
         }
         catch (Exception ex)
         {
-            return ErrorHandler.Handle(ex, options.ThrowErrorOnFailure, options.ErrorMessageOnFailure);
+            return ex.Handle(options);
         }
     }
 }

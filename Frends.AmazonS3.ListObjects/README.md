@@ -1,10 +1,9 @@
 # Frends.AmazonS3.ListObjects
 Frends tasks for Amazon S3 object listing.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT) 
-[![Build](https://github.com/FrendsPlatform/Frends.AmazonS3/actions/workflows/ListObjects_build_and_test_on_main.yml/badge.svg)](https://github.com/FrendsPlatform/Frends.AmazonS3/actions)
-![MyGet](https://img.shields.io/myget/frends-tasks/v/Frends.AmazonS3.ListObjects)
-![Coverage](https://app-github-custom-badges.azurewebsites.net/Badge?key=FrendsPlatform/Frends.AmazonS3/Frends.AmazonS3.ListObjects|main)
+[![Build status](https://github.com/FrendsPlatform/Frends.AmazonS3/actions/workflows/ListObjects.yml/badge.svg)](https://github.com/FrendsPlatform/Frends.AmazonS3/actions/workflows/ListObjects.yml)
+![Code Coverage](https://app-github-custom-badges.azurewebsites.net/Badge?key=FrendsPlatform/Frends.AmazonS3/Frends.AmazonS3.ListObjects|main)
+[![Repository License](https://img.shields.io/github/license/FrendsPlatform/Frends.AmazonS3?label=License)](https://github.com/FrendsPlatform/Frends.AmazonS3/blob/main/LICENSE)
 
 # Installing
 

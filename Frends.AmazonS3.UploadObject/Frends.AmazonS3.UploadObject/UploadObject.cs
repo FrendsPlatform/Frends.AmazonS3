@@ -1,16 +1,16 @@
-﻿using Amazon;
-using Amazon.S3;
-using Amazon.S3.Model;
-using Frends.AmazonS3.UploadObject.Definitions;
-using Frends.AmazonS3.UploadObject.Helpers;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Amazon;
+using Amazon.S3;
+using Amazon.S3.Model;
+using Frends.AmazonS3.UploadObject.Definitions;
+using Frends.AmazonS3.UploadObject.Enums;
+using Frends.AmazonS3.UploadObject.Helpers;
 using Microsoft.Extensions.Logging;
 
 namespace Frends.AmazonS3.UploadObject;
@@ -49,7 +49,7 @@ public static class AmazonS3
 
         try
         {
-            ValidationHandler.Run(connection);
+            ValidationHandler.Run(input, connection, options);
 
             if (!Directory.Exists(input.SourceDirectory))
                 throw new ArgumentException(@"Source directory not found. ", input.SourceDirectory);
@@ -87,7 +87,7 @@ public static class AmazonS3
 
                     var fullPath = targetDirectory + subfolders + file.Name;
 
-                    if (connection.AuthenticationMethod is AuthenticationMethod.PreSignedUrl)
+                    if (connection.AuthenticationType is AuthenticationType.PreSignedUrl)
                         await UploadFilePreSignedUrl(connection, file.FullName, cancellationToken);
                     else
                     {
@@ -101,7 +101,7 @@ public static class AmazonS3
                 }
                 else
                 {
-                    if (connection.AuthenticationMethod is AuthenticationMethod.PreSignedUrl)
+                    if (connection.AuthenticationType is AuthenticationType.PreSignedUrl)
                         await UploadFilePreSignedUrl(connection, file.FullName, cancellationToken);
                     else
                     {
@@ -119,24 +119,14 @@ public static class AmazonS3
                 if (input.DeleteSource) await DeleteSourceFile(file.FullName, cancellationToken);
 
                 // Each file requires their own presigned URL so no point to loop more than the first file.
-                if (connection.AuthenticationMethod == AuthenticationMethod.PreSignedUrl) break;
+                if (connection.AuthenticationType == AuthenticationType.PreSignedUrl) break;
             }
 
-            return new Result(true, result, sw?.ToString());
-        }
-        catch (AmazonS3Exception ex)
-        {
-            var errorHandlerResult = ErrorHandler.Handle(ex, options);
-            errorHandlerResult.DebugLog = connection.GatherDebugLog && sw != null
-                ? sw.ToString()
-                : $"Exception: {ex.Message}, InnerException: {ex.InnerException}";
-            errorHandlerResult.Objects = result;
-
-            return errorHandlerResult;
+            return new Result { Success = true, Objects = result, DebugLog = sw?.ToString() };
         }
         catch (Exception ex)
         {
-            var errorHandlerResult = ErrorHandler.Handle(ex, options);
+            var errorHandlerResult = ex.Handle(options);
             errorHandlerResult.DebugLog = connection.GatherDebugLog && sw != null
                 ? sw.ToString()
                 : $"Exception: {ex.Message}, InnerException: {ex.InnerException}";
@@ -180,12 +170,6 @@ public static class AmazonS3
         Timeout = Timeout.InfiniteTimeSpan,
     };
 
-    private static AmazonS3Config CreateS3Config(Connection connection) => new()
-    {
-        RegionEndpoint = RegionSelection(connection.Region),
-        Timeout = TimeSpan.FromSeconds(connection.NetworkTimeoutInSeconds),
-    };
-
     private static async Task UploadFilePreSignedUrl(Connection connection, string path,
         CancellationToken cancellationToken)
     {
@@ -210,8 +194,7 @@ public static class AmazonS3
     private static async Task UploadFileToS3(FileInfo file, Connection connection, Input input,
         string path, CancellationToken cancellationToken)
     {
-        using var client = new AmazonS3Client(connection.AwsAccessKeyId, connection.AwsSecretAccessKey,
-            CreateS3Config(connection));
+        using var client = ClientFactory.Create(connection);
 
         if (!connection.Overwrite)
         {
@@ -239,7 +222,7 @@ public static class AmazonS3
             BucketName = input.BucketName,
             Key = path,
             FilePath = file.FullName,
-            CannedACL = (connection.UseAcl) ? GetS3CannedAcl(connection.Acl) : S3CannedACL.NoACL,
+            CannedACL = connection.UseAcl ? GetS3CannedAcl(connection.Acl) : S3CannedACL.NoACL,
         };
 
         using var putTimeout = CreateRequestTimeoutSource(connection, cancellationToken);
@@ -257,8 +240,7 @@ public static class AmazonS3
             Key = path,
         };
 
-        using var client = new AmazonS3Client(connection.AwsAccessKeyId, connection.AwsSecretAccessKey,
-            CreateS3Config(connection));
+        using var client = ClientFactory.Create(connection);
         InitiateMultipartUploadResponse initResponse = null;
 
         try
@@ -408,38 +390,6 @@ public static class AmazonS3
             ACLs.BucketOwnerFullControl => S3CannedACL.BucketOwnerFullControl,
             ACLs.LogDeliveryWrite => S3CannedACL.LogDeliveryWrite,
             _ => S3CannedACL.NoACL,
-        };
-    }
-
-    [ExcludeFromCodeCoverage(Justification = "Only able to test EU central 1.")]
-    private static RegionEndpoint RegionSelection(Region region)
-    {
-        return region switch
-        {
-            Region.AfSouth1 => RegionEndpoint.AFSouth1,
-            Region.ApEast1 => RegionEndpoint.APEast1,
-            Region.ApNortheast1 => RegionEndpoint.APNortheast1,
-            Region.ApNortheast2 => RegionEndpoint.APNortheast2,
-            Region.ApNortheast3 => RegionEndpoint.APNortheast3,
-            Region.ApSouth1 => RegionEndpoint.APSouth1,
-            Region.ApSoutheast1 => RegionEndpoint.APSoutheast1,
-            Region.ApSoutheast2 => RegionEndpoint.APSoutheast2,
-            Region.CaCentral1 => RegionEndpoint.CACentral1,
-            Region.CnNorth1 => RegionEndpoint.CNNorth1,
-            Region.CnNorthWest1 => RegionEndpoint.CNNorthWest1,
-            Region.EuCentral1 => RegionEndpoint.EUCentral1,
-            Region.EuNorth1 => RegionEndpoint.EUNorth1,
-            Region.EuSouth1 => RegionEndpoint.EUSouth1,
-            Region.EuWest1 => RegionEndpoint.EUWest1,
-            Region.EuWest2 => RegionEndpoint.EUWest2,
-            Region.EuWest3 => RegionEndpoint.EUWest3,
-            Region.MeSouth1 => RegionEndpoint.MESouth1,
-            Region.SaEast1 => RegionEndpoint.SAEast1,
-            Region.UsEast1 => RegionEndpoint.USEast1,
-            Region.UsEast2 => RegionEndpoint.USEast2,
-            Region.UsWest1 => RegionEndpoint.USWest1,
-            Region.UsWest2 => RegionEndpoint.USWest2,
-            _ => RegionEndpoint.EUWest1,
         };
     }
 }
