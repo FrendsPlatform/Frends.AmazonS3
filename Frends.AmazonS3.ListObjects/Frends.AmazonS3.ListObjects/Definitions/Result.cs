@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace Frends.AmazonS3.ListObjects.Definitions
 {
@@ -66,4 +66,3 @@ namespace Frends.AmazonS3.ListObjects.Definitions
         }
     }
 }
-

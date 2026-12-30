@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace Frends.AmazonS3.ListObjects.Definitions
 {
@@ -39,4 +39,3 @@ namespace Frends.AmazonS3.ListObjects.Definitions
 
     }
 }
-
