@@ -6,6 +6,9 @@ using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.S3.Util;
+using Frends.AmazonS3.ListObjectVersions.Definitions;
+using Frends.AmazonS3.ListObjectVersions.Enums;
+using Frends.AmazonS3.ListObjectVersions.Tests.Helpers;
 using NUnit.Framework;
 
 namespace Frends.AmazonS3.ListObjectVersions.Tests;
@@ -149,6 +152,80 @@ public class FunctionalTests : TestBase
         Assert.That(result.Objects, Is.Not.Null);
         Assert.That(result.Objects.Count, Is.EqualTo(testFiles.Length + 1));
         Assert.That(result.Error, Is.Null);
+    }
+
+    [Test]
+    public async Task ListWithDefaultCredentialChain()
+    {
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.DefaultCredentialChain,
+            Region = Region.EuCentral1,
+        };
+
+        var result = await AmazonS3.ListObjectVersions(
+            DefaultInput(),
+            connection,
+            DefaultOptions(),
+            CancellationToken.None);
+
+        Assert.That(result.Success, Is.True, result.Error?.Message);
+        Assert.That(result.Objects.Count, Is.EqualTo(testFiles.Length + 1));
+    }
+
+    [Test]
+    public async Task ListWithAwsProfile()
+    {
+        using var profile = new TemporaryAwsProfile(AccessKey, SecretAccessKey);
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.AwsProfile,
+            Region = Region.EuCentral1,
+            ProfileName = profile.ProfileName,
+            ProfilesLocation = profile.ProfilesLocation,
+        };
+
+        var result = await AmazonS3.ListObjectVersions(
+            DefaultInput(),
+            connection,
+            DefaultOptions(),
+            CancellationToken.None);
+
+        Assert.That(result.Success, Is.True, result.Error?.Message);
+        Assert.That(result.Objects.Count, Is.EqualTo(testFiles.Length + 1));
+    }
+
+    [Test]
+    public async Task AwsProfileDoesNotExist()
+    {
+        var connection = new Connection
+        {
+            AuthenticationType = AuthenticationType.AwsProfile,
+            Region = Region.EuCentral1,
+            ProfileName = "profile-that-does-not-exist",
+        };
+        var options = DefaultOptions();
+        options.ThrowErrorOnFailure = false;
+
+        var result = await AmazonS3.ListObjectVersions(DefaultInput(), connection, options, CancellationToken.None);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.Error.Message, Does.Contain("profile-that-does-not-exist"));
+    }
+
+    [Test]
+    public async Task InvalidCredentialsReturnFailedResult()
+    {
+        var connection = DefaultConnection();
+        connection.AccessKeyId = "AKIAINVALIDKEY000000";
+        connection.SecretAccessKey = "invalidsecretkeyinvalidsecretkeyinvalid00";
+        var options = DefaultOptions();
+        options.ThrowErrorOnFailure = false;
+
+        var result = await AmazonS3.ListObjectVersions(DefaultInput(), connection, options, CancellationToken.None);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.Error.AdditionalInfo, Is.InstanceOf<AmazonS3Exception>());
     }
 
     private async Task UploadObject(string fileKey, string content = "test content")
